@@ -95,7 +95,7 @@ SNS欄の下に、本人提供の「月灯ふんわり亭」画像を `assets/ts
 
 ## 3Dアニメ劇場（anime.html）
 
-本人提供の3Dアニメを掲載するページです。第1話「宇宙ラーメン」（`assets/anime/uchu-ramen.mp4`、約18秒）を公開し、第2〜4話は「準備中」の枠にしています。新しい話を公開するときは、`anime.html` の `.soon-card` を1つ `.episode-feature` の形に置き換え、対訳を `language.js` に追加します。動画は再生ボタンを押すまで読み込みません。`?quiet-test=1` では音量5%です。
+本人提供の3Dアニメを掲載するページです。第1話「ワレモノ注意、ぴょんぴー在中」（`assets/anime/episode-01.mp4`、約30秒）を公開し、第2〜4話は「準備中」の枠にしています。旧作「宇宙ラーメン」は街のスクリーン（`assets/city/v/ramen.mp4`）のみで上映します。新しい話を公開するときは、`anime.html` の `.soon-card` を1つ `.episode-feature` の形に置き換え、対訳を `language.js` に追加します。動画は再生ボタンを押すまで読み込みません。`?quiet-test=1` では音量5%です。
 
 素材は `\Nassy-01\photo\ムーニアンズ` と `\Nassy-01\video\ムーニアンズ関係` から本人の許可を得てコピーし、Web用に変換しています（NAS側は変更していません）。
 

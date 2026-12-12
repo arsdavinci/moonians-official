@@ -139,20 +139,20 @@
     '窓の外に銀河と惑星が広がる、パステルカラーの宇宙船コックピット':'A pastel spaceship cockpit with a galaxy and planets outside the window.',
     '新月':'New Moon', '三日月':'Waxing Crescent', '上弦の月':'First Quarter', '十三夜月':'Waxing Gibbous', '満月':'Full Moon', '居待月':'Waning Gibbous', '下弦の月':'Last Quarter', '有明月':'Waning Crescent',
     '低重力モード、発動！月の重力は、地球の6分の1やで。':'Low-gravity mode on! The Moon has one sixth of Earth’s gravity.',
-    '宇宙船のコックピットでラーメンを食べる、3Dアニメのらんぴょんとぴょんぴー':'Ranpyon and Pyonpy in 3D, eating ramen in their spaceship cockpit.',
-    'ムーニアンズ、':'Moonians,', '3Dアニメになる。':'now in 3D anime.', '第1話「宇宙ラーメン」公開中。':'Episode 1, “Space Ramen”, is out now.', 'つづきのお話も、準備中。':'More stories are on the way.',
+    '第1話「ワレモノ注意、ぴょんぴー在中」のタイトルと月の郵便UFO':'The lunar mail UFO and the title of Episode 1, Fragile! Pyonpy Inside',
+    'ムーニアンズ、':'Moonians,', '3Dアニメになる。':'now in 3D anime.', '第1話「ワレモノ注意、ぴょんぴー在中」公開中。':'Episode 1, “Fragile! Pyonpy Inside”, is out now.', 'つづきのお話も、準備中。':'More stories are on the way.',
     'ムーニアンズ 3Dアニメ｜月の内側から、宇宙のお話を。':'Moonians 3D Anime | Space stories from inside the Moon.',
     '街へ戻る':'Back to the city', 'ムーニアンズの':'Moonians', '3Dアニメ劇場。':'3D Anime Theater.',
     'らんぴょんとぴょんぴーが、3Dアニメになりました。':'Ranpyon and Pyonpy are now 3D-animated.', '月と宇宙の、ちいさなお話を少しずつ。':'Little stories from the Moon and beyond, one at a time.',
-    '第1話を観る':'Watch episode 1', '公開中のお話':'Now playing', '宇宙ラーメン':'Space Ramen', '第1話':'Episode 1', '公開中':'Now showing', '準備中':'Coming soon',
-    '宇宙船のコックピットに流れてきた、あのメロディー。':'A familiar melody drifts into the cockpit.', '窓の外には、宇宙ラーメンの屋台。':'Outside the window: a space ramen stall.', '「やっぱ宇宙ラーメンがいちばんやで！」':'“Nothing beats space ramen!”',
-    '約18秒 ／ 音声あり':'About 18 sec / with sound', '第1話「宇宙ラーメン」を再生する':'Play episode 1, “Space Ramen”', '第1話「宇宙ラーメン」':'Episode 1, “Space Ramen”',
+    '第1話を観る':'Watch episode 1', '公開中のお話':'Now playing', 'ワレモノ注意、ぴょんぴー在中':'Fragile! Pyonpy Inside', '第1話':'Episode 1', '公開中':'Now showing', '準備中':'Coming soon',
+    '月の郵便UFOが運んできた、ハートの封筒。':'A mail UFO from the Moon brings an envelope sealed with a heart.', '受け取ったぴょんぴーが、ぺたっと貼ったのは……？':'Where do you think Pyonpy sticks it?', '「地球に、愛を届けよか！」':'“Let’s send some love to Earth!”',
+    '約30秒 ／ 音声あり':'About 30 sec / with sound', '第1話「ワレモノ注意、ぴょんぴー在中」を再生する':'Play episode 1, “Fragile! Pyonpy Inside”', '第1話「ワレモノ注意、ぴょんぴー在中」':'Episode 1, “Fragile! Pyonpy Inside”',
     'これからのお話':'Coming up next', '次のお話を、月でつくっています。':'The next stories are being made on the Moon.', '公開したら、ここに並びます。':'They’ll appear here once they’re out.',
     '第2話':'Episode 2', '第3話':'Episode 3', '第4話':'Episode 4', 'タイトル未定':'Title to be announced', 'ニンニン忍者ニンジンジャ':'Nin-Nin Ninja Ninjinja', 'グルーパー登場':'Enter Grouper', 'ぴょんすたーハンター':'Pyonster Hunter', '制作中のお話。もう少し待っててな。':'In production. Hang tight a little longer.',
     'キャスト':'Cast', '3Dのふたり':'The duo in 3D', '3Dアニメのらんぴょん。銀色の帽子とうさぎ耳、紫の瞳':'Ranpyon in 3D, with a silver cap, rabbit ears and purple eyes.', '3Dアニメのぴょんぴー。銀色の帽子をかぶった白いうさぎ':'Pyonpy in 3D, a white rabbit in a silver cap.',
     '新しいお話は、YouTubeとSNSでもお知らせします。':'New episodes will also be announced on YouTube and social media.',
     '公開中の':'Now', 'エピソード':'showing', 'これからの':'Coming', 'お話':'soon', '3Dの':'The duo', 'ふたり':'in 3D', 'YouTubeチャンネルを開く ↗':'Open our YouTube channel ↗',
-    'らんぴょんとぴょんぴーの3Dアニメ劇場。第1話「宇宙ラーメン」公開中。つづきのお話も準備中です。':'The Ranpyon and Pyonpy 3D anime theater. Episode 1, “Space Ramen”, is out now, with more on the way.',
+    'らんぴょんとぴょんぴーの3Dアニメ劇場。第1話「ワレモノ注意、ぴょんぴー在中」公開中。つづきのお話も準備中です。':'The Ranpyon and Pyonpy 3D anime theater. Episode 1, “Fragile! Pyonpy Inside”, is out now, with more on the way.',
     'らんぴょんの設定資料を見る':'See Ranpyon’s model sheet', 'ぴょんぴーの設定資料を見る':'See Pyonpy’s model sheet',
     'らんぴょんのキャラクターモデルシート。衣装の三面図と、ディテールの解説。':'Ranpyon’s character model sheet: three views of the outfit, with detail callouts.',
     'ぴょんぴーのキャラクターモデルシート。9つの表情と、三面図。':'Pyonpy’s character model sheet: nine expressions and three views.',
@@ -744,7 +744,7 @@
     'メカボットの攻撃の姿を見る':'See Mecha Bot’s attack pose',
     '魔王スターオーバーロードの攻撃の姿を見る':'See Star Overlord’s attack pose',
     'デモインプの攻撃の姿を見る':'See Demon Imp’s attack pose',
-    '宇宙に浮かぶラーメン屋台の宇宙船':'A ramen-stall spaceship floating in space', '3Dアニメ劇場':'3D Anime Theater'
+    '月の郵便UFOの前でハートの封筒を持つぴょんぴー':'Pyonpy holds a heart-sealed envelope beside the mail UFO.', '3Dアニメ劇場':'3D Anime Theater'
   });
   Object.assign(copy, {
     'らんぴょんとの関係':'Her bond with Ranpyon',
@@ -1092,7 +1092,7 @@
   /* Japanese is the page itself; English lives above; every other language is a small file in lang/
      that is fetched only by the people who read that language. */
   const LANGUAGES = {ja:'日本語', en:'English', 'zh-Hans':'简体中文', 'zh-Hant':'繁體中文', ko:'한국어', es:'Español', fr:'Français', th:'ไทย'};
-  const PACK_VERSION = '20261125-1';
+  const PACK_VERSION = '20261212-ep1';
   const packs = {en:copy};
   function matchLanguage(value) {
     if (!value) return null;

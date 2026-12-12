@@ -445,7 +445,7 @@ body.motion-paused .cursor-ring,body.motion-paused .hud-frame::before{display:no
 .anime-page .anime-hero-copy>:nth-child(4){animation-delay:.3s}
 .episode-feature{display:grid;grid-template-columns:1.65fr 1fr;gap:38px;align-items:start;padding:22px;border:1px solid var(--c-border-strong);border-radius:26px;background:var(--c-surface);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 50px 110px -60px var(--c-glow)}
 .episode-screen{position:relative;border:1px solid var(--c-border-strong);border-radius:16px;overflow:hidden;background:#07061a;box-shadow:0 0 70px -20px var(--c-accent)}
-.episode-screen video{display:block;width:100%;height:auto;aspect-ratio:864/496;background:#07061a}
+.episode-screen video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#07061a}
 .episode-play{position:absolute;left:50%;top:50%;translate:-50% -50%;display:grid;place-items:center;width:96px;height:96px;padding-left:6px;border-radius:50%;background:var(--holo);color:#17123a;font-size:30px;animation:pulse-ring 2.2s ease-out infinite}
 .episode-play[hidden]{display:none}
 .episode-play:hover{scale:1.07}
