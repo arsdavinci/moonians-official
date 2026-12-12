@@ -1,12 +1,13 @@
 /* Home background: a 3D Earth with the Moon orbiting it. Scrolling turns the moon
    around the Earth and flies the camera from Earth orbit to the Moon, where the
    lights of the moon palace wait at the bottom of the page. Fast scrolling stretches
-   the stars into warp streaks. Pure decoration: textures are drawn in code. */
+   the stars into warp streaks. The procedural textures are fallbacks for failed downloads. */
 import * as THREE from 'three';
 
 const body = document.body;
 const small = innerWidth < 760;
-const motionOn = () => !body.classList.contains('motion-paused') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
+const motionOn = () => !body.classList.contains('motion-paused') && !reduceQuery.matches;
 const isNight = () => body.classList.contains('site-night');
 
 const canvas = document.createElement('canvas');
@@ -18,7 +19,8 @@ if (stars) stars.after(canvas); else body.prepend(canvas);
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({canvas, alpha:true, antialias:!small, powerPreference:'low-power'});
-} catch { canvas.remove(); throw new Error('cosmos: no WebGL'); }
+} catch { canvas.remove(); }
+if (renderer) {
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1.25 : 1.75));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -107,9 +109,8 @@ scene.add(new THREE.AmbientLight(0xd8c8ff, .55));
 const fill = new THREE.PointLight(0xffe6f4, 0, 0, 0); camera.add(fill);
 
 const seg = small ? 48 : 96;
-const [earthMap, earthLights] = earthTextures();
-const earth = new THREE.Group(); scene.add(earth);
-const earthMat = new THREE.MeshStandardMaterial({map:earthMap, roughness:.85, metalness:0, emissive:0xffffff, emissiveMap:earthLights, emissiveIntensity:1});
+const earth = new THREE.Group(); earth.visible = false; scene.add(earth);
+const earthMat = new THREE.MeshStandardMaterial({roughness:.85, metalness:0, emissive:0xffffff, emissiveIntensity:0});
 // City lights only on the night side.
 earthMat.onBeforeCompile = shader => {
   shader.uniforms.sunDirView = {value:new THREE.Vector3()};
@@ -119,7 +120,10 @@ earthMat.onBeforeCompile = shader => {
 };
 new THREE.TextureLoader().load('assets/cosmos/earth-pastel.webp?v=1', tex => {
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  earthMat.map = tex; earthMat.emissiveIntensity = 0; earthMat.needsUpdate = true; wake();
+  earthMat.map = tex; earth.visible = true; wake();
+}, undefined, () => {
+  [earthMat.map, earthMat.emissiveMap] = earthTextures();
+  earthMat.emissiveIntensity = 1; earth.visible = true; wake();
 });
 const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(4, seg, seg / 2), earthMat);
 earthMesh.rotation.z = .41;
@@ -134,14 +138,16 @@ earth.add(new THREE.Mesh(new THREE.SphereGeometry(4.55, seg, seg / 2), glowMat))
 
 const moonOrbit = new THREE.Group(); moonOrbit.rotation.x = .22; moonOrbit.rotation.z = -.12; scene.add(moonOrbit);
 const ORBIT = 15;
-const moonMat = new THREE.MeshStandardMaterial({map:moonTexture(), roughness:1, metalness:0});
+const moonMat = new THREE.MeshStandardMaterial({roughness:1, metalness:0});
 // Pastel moon art (equirectangular); the procedural map stays as the fallback.
 new THREE.TextureLoader().load('assets/cosmos/moon-pastel.webp?v=1', tex => {
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  moonMat.map = tex; moonMat.color.set(0xffffff); moonMat.needsUpdate = true; wake();
+  moonMat.map = tex; moon.visible = true; wake();
+}, undefined, () => {
+  moonMat.map = moonTexture(); moon.visible = true; wake();
 });
 const moon = new THREE.Mesh(new THREE.SphereGeometry(1.25, seg, seg / 2), moonMat);
-moonOrbit.add(moon);
+moon.visible = false; moonOrbit.add(moon);
 // Faint orbit ring
 const ringPts = []; for (let i = 0; i <= 160; i++) { const a = i / 160 * Math.PI * 2; ringPts.push(new THREE.Vector3(Math.cos(a) * ORBIT, 0, Math.sin(a) * ORBIT)); }
 const ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts), new THREE.LineDashedMaterial({color:0xb9a8ff, transparent:true, opacity:.28, dashSize:.5, gapSize:.45}));
@@ -170,6 +176,7 @@ camera.add(streaks); scene.add(camera);
 /* ── scroll journey ── */
 let progress = 0, smooth = 0, velocity = 0, lastScroll = scrollY, drift = 0, last = performance.now(), frame = 0;
 const pointer = {x:0, y:0, sx:0, sy:0};
+const moonOffset = new THREE.Vector3(0, 1.4, 0), inverseMoon = new THREE.Quaternion();
 const ease = t => t * t * (3 - 2 * t);
 const camFar = new THREE.Vector3(), camNear = new THREE.Vector3(), look = new THREE.Vector3(), tmp = new THREE.Vector3(), moonWorld = new THREE.Vector3();
 
@@ -205,7 +212,7 @@ function render(now) {
   const zoom = small ? 1.35 : 1;
   camFar.set(Math.sin(p * 1.6 - .4) * 34 * zoom, 11 - p * 6, Math.cos(p * 1.6 - .4) * 34 * zoom);
   const toward = ease(Math.min(1, Math.max(0, (p - .55) / .45)));
-  camNear.copy(moonWorld).add(tmp.set(moonWorld.x, 0, moonWorld.z).normalize().multiplyScalar(5.5 * zoom)).add(new THREE.Vector3(0, 1.4, 0));
+  camNear.copy(moonWorld).add(tmp.set(moonWorld.x, 0, moonWorld.z).normalize().multiplyScalar(5.5 * zoom)).add(moonOffset);
   camera.position.lerpVectors(camFar, camNear, toward);
   camera.position.x += pointer.sx * 1.5; camera.position.y += pointer.sy * 1;
   look.set(0, 0, 0).lerp(moonWorld, toward);
@@ -217,7 +224,7 @@ function render(now) {
   fill.intensity = toward * 2.2;
 
   // Palace glow faces the camera side of the moon.
-  palace.position.copy(tmp.copy(camera.position).sub(moonWorld).normalize().multiplyScalar(1.27).applyQuaternion(moon.quaternion.clone().invert()));
+  palace.position.copy(tmp.copy(camera.position).sub(moonWorld).normalize().multiplyScalar(1.27).applyQuaternion(inverseMoon.copy(moon.quaternion).invert()));
   palace.material.opacity = ease(Math.min(1, Math.max(0, (p - .8) / .2))) * (.75 + Math.sin(now / 400) * .25);
 
   if (earthMat.userData.shader) earthMat.userData.shader.uniforms.sunDirView.value.copy(sunDir).transformDirection(camera.matrixWorldInverse);
@@ -246,9 +253,11 @@ function render(now) {
 function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(render); } }
 
 resize(); readScroll(); smooth = progress;
-addEventListener('resize', () => { resize(); wake(); }, {passive:true});
+addEventListener('resize', () => { resize(); readScroll(); wake(); }, {passive:true});
 addEventListener('scroll', () => { readScroll(); wake(); }, {passive:true});
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; pointer.x = e.clientX / innerWidth - .5; pointer.y = .5 - e.clientY / innerHeight; wake(); }, {passive:true});
 document.addEventListener('visibilitychange', wake);
+reduceQuery.addEventListener('change', wake);
 new MutationObserver(wake).observe(body, {attributes:true, attributeFilter:['class']});
 wake();
+}

@@ -547,12 +547,21 @@ body.motion-paused .cursor-ring,body.motion-paused .hud-frame::before{display:no
 /* ── interactive 3D Pyonpy ─────────────────────── */
 .pyonpy-stage{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;margin-top:32px;border:1px solid var(--c-border-strong);border-radius:var(--radius);background:radial-gradient(60% 80% at 28% 60%,var(--lavender),transparent 70%),var(--c-surface);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:hidden;box-shadow:0 50px 110px -60px var(--c-glow)}
 .pyonpy-stage[hidden]{display:none}
+.pyonpy-stage{scroll-margin:calc(90px + env(safe-area-inset-top)) 0 calc(94px + env(safe-area-inset-bottom))}
+.viewing-pyonpy .music-card.music-float:not(.is-expanded):not(:has(details[open])),.viewing-pyonpy .music-bubble{visibility:hidden}
+.viewing-pyonpy .explore-toast{bottom:auto;top:calc(88px + env(safe-area-inset-top))}
+.pyonpy-motions button,.pyonpy-retry{scroll-margin-block:100px}
+:lang(ja) .pyonpy-stage:not(.has-error) .pyonpy-motions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+:lang(ja) .pyonpy-motions button{padding-inline:4px;min-height:44px}
 .pyonpy-view{position:relative;height:500px;cursor:grab;background:repeating-linear-gradient(0deg,transparent 0 39px,var(--c-border) 39px 40px),repeating-linear-gradient(90deg,transparent 0 39px,var(--c-border) 39px 40px);-webkit-mask-image:radial-gradient(70% 70% at 50% 55%,#000 40%,transparent 100%);mask-image:radial-gradient(70% 70% at 50% 55%,#000 40%,transparent 100%)}
 .pyonpy-view:active{cursor:grabbing}
-.pyonpy-view canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .8s}
+.pyonpy-view canvas,.pyonpy-poster{position:absolute;inset:0;width:100%;height:100%}
+.pyonpy-poster{object-fit:contain;pointer-events:none}
+.pyonpy-view canvas{opacity:0}
 .pyonpy-stage.is-ready .pyonpy-view canvas{opacity:1}
-.pyonpy-status{position:absolute;inset:0;display:grid;place-items:center;font:11px var(--mono);letter-spacing:2px;color:var(--c-accent);animation:blink 1.6s ease-in-out infinite}
-.pyonpy-status[hidden]{display:none}
+.pyonpy-stage.is-ready .pyonpy-poster{visibility:hidden}
+.pyonpy-stage:not(.is-ready) .pyonpy-view{cursor:default}
+.pyonpy-retry[hidden],.pyonpy-stage.has-error .pyonpy-motions,.pyonpy-stage.has-error .pyonpy-panel h3+p{display:none}
 .pyonpy-panel{padding:40px 44px 40px 10px}
 .pyonpy-panel .eyebrow{display:inline-flex;align-items:center;gap:9px;margin-bottom:18px;padding:6px 12px;border:1px solid var(--c-border-strong);border-radius:4px;color:var(--c-accent)}
 .pyonpy-panel .eyebrow::before{content:'';width:6px;height:6px;background:var(--c-mint);box-shadow:0 0 8px var(--c-mint);animation:blink 1.4s steps(2) infinite}
@@ -560,13 +569,14 @@ body.motion-paused .cursor-ring,body.motion-paused .hud-frame::before{display:no
 .pyonpy-panel h3>span{display:block;background:var(--holo-text);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:holo-pan 9s linear infinite}
 .pyonpy-panel>p:not(.eyebrow){margin-top:14px;font-size:13px;line-height:2;color:var(--c-muted)}
 .pyonpy-motions{display:flex;flex-wrap:wrap;gap:9px;margin-top:24px}
-.pyonpy-motions button{padding:10px 18px;border:1px solid var(--c-border-strong);border-radius:30px;background:var(--lavender);color:var(--c-text);font-size:12px;font-weight:700;transition:translate .2s,box-shadow .2s,border-color .2s,background .2s}
+.pyonpy-motions button,.pyonpy-retry{padding:10px 18px;border:1px solid var(--c-border-strong);border-radius:30px;background:var(--lavender);color:var(--c-text);font-size:12px;font-weight:700;transition:translate .2s,box-shadow .2s,border-color .2s,background .2s}
 .pyonpy-motions button:hover:not(:disabled){translate:0 -2px;border-color:var(--c-mint);box-shadow:0 0 20px -6px var(--c-mint)}
 .pyonpy-motions button[aria-pressed=true]{background:var(--c-accent);color:var(--c-bg);border-color:var(--c-accent);box-shadow:0 0 22px -4px var(--c-accent)}
 .pyonpy-motions button:disabled{opacity:.45;cursor:default}
-.pyonpy-stage.has-error .pyonpy-status{animation:none;padding:0 24px;text-align:center;letter-spacing:0;font-family:inherit;color:var(--c-muted)}
+.pyonpy-retry{margin-top:20px;cursor:pointer}
+.pyonpy-retry:hover{border-color:var(--c-mint)}
 @media(max-width:800px){.pyonpy-stage{grid-template-columns:1fr}.pyonpy-view{height:400px}.pyonpy-panel{padding:0 24px 30px}}
-@media(max-width:560px){.pyonpy-view{height:360px}.pyonpy-panel{padding:0 20px 26px}.pyonpy-motions button{padding:9px 14px;font-size:11px}}
+@media(max-width:560px){.pyonpy-view{height:360px}.pyonpy-panel{padding:0 20px 26px}.pyonpy-motions button,.pyonpy-retry{padding:9px 14px;font-size:11px}}
 
 /* ── home: four journal cards ──────────────────── */
 .journal-grid-secondary{grid-template-columns:repeat(4,1fr);gap:22px}

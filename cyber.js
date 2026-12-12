@@ -25,7 +25,7 @@
     const boot = document.createElement('div');
     boot.className = 'moon-boot';
     boot.setAttribute('role', 'presentation');
-    boot.innerHTML = '<div class="moon-boot-inner"><img src="assets/logo.png?v=20261110-11" alt="" width="2421" height="833"><p class="moon-boot-title">MOON GATE // DOCKING SEQUENCE</p><div class="moon-boot-bar"><i></i></div><div class="moon-boot-row"><span>EARTH → INNER MOON</span><span class="moon-boot-percent">000%</span></div><div class="moon-boot-log" aria-hidden="true"></div><p class="moon-boot-skip">CLICK TO SKIP</p></div>';
+    boot.innerHTML = '<div class="moon-boot-inner"><img src="assets/city/header-logo.webp" alt="" width="570" height="196"><p class="moon-boot-title">MOON GATE // DOCKING SEQUENCE</p><div class="moon-boot-bar"><i></i></div><div class="moon-boot-row"><span>EARTH → INNER MOON</span><span class="moon-boot-percent">000%</span></div><div class="moon-boot-log" aria-hidden="true"></div><p class="moon-boot-skip">CLICK TO SKIP</p></div>';
     body.append(boot);
     root.classList.remove('boot-pending');
     try { sessionStorage.setItem('moonians.boot', '1'); } catch { /* optional */ }
@@ -126,7 +126,18 @@
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - m.vx * tail, y - m.vy * tail); ctx.stroke();
     }
   }
+  let lastStars = -Infinity, lastInteraction = 0;
+  function noteInteraction() { lastInteraction = performance.now(); }
+  addEventListener('scroll', noteInteraction, {passive:true});
+  addEventListener('pointermove', noteInteraction, {passive:true});
   function loopStars(now) {
+    // Keep fast motion smooth. Distant twinkling needs fewer redraws while idle.
+    const interval = meteors.length || now >= nextMeteor || now - lastInteraction < 200 ? 0 : 1000 / 30;
+    if (now - lastStars < interval - 1) {
+      starFrame = requestAnimationFrame(loopStars);
+      return;
+    }
+    lastStars = now;
     if (now > nextMeteor) { spawnMeteor(now); nextMeteor = now + 3500 + Math.random() * 6500; }
     drawStars(now);
     starFrame = requestAnimationFrame(loopStars);
@@ -353,7 +364,7 @@
   // Depth carousel of the four scenes in the world section.
   const worldLayout = document.querySelector('.world-layout');
   if (worldLayout) {
-    const sceneList = [['assets/moon-city.png', '月の内部都市'], ['assets/kabukicho-duo.jpg', '歌舞月町'], ['assets/lunar-studio.jpeg', '月のスタジオ'], ['assets/scene-cockpit.jpg', '宇宙船コックピット']];
+    const sceneList = [['assets/moon-city.webp', '月の内部都市'], ['assets/kabukicho-duo.jpg', '歌舞月町'], ['assets/lunar-studio.jpeg', '月のスタジオ'], ['assets/scene-cockpit.jpg', '宇宙船コックピット']];
     const carousel = document.createElement('div');
     carousel.className = 'scene-carousel';
     carousel.setAttribute('role', 'group');
@@ -392,11 +403,19 @@
 
   // Home character cards: compact cards, tap one to open the full profile.
   const sheets = [];   // every profile on the page, in order, so one can step to the next from inside it
+  function openSheet(sheet) {
+    // Leave the thumbnail in place while the large portrait downloads.
+    for (const image of sheet.querySelectorAll('img[data-full]')) {
+      image.src = image.dataset.full;
+      delete image.dataset.full;
+    }
+    sheet.showModal();
+  }
   const addSheetNav = sheet => {
     for (const [dir, label, mark, word] of [[-1, '前のキャラクターへ', '«', 'PREV'], [1, '次のキャラクターへ', '»', 'NEXT']]) {
       const step = document.createElement('button');
       step.type = 'button'; step.className = 'character-dialog-nav ' + (dir < 0 ? 'is-prev' : 'is-next'); step.setAttribute('aria-label', label); step.innerHTML = `<i aria-hidden="true">${mark}</i><b aria-hidden="true">${word}</b>`;
-      step.addEventListener('click', () => { const next = sheets[(sheets.indexOf(sheet) + dir + sheets.length) % sheets.length]; if (next === sheet) return; sheet.close(); next.showModal(); next.querySelector('.character-dialog-scroll').scrollTop = 0; document.body.classList.add('character-open-lock'); });
+      step.addEventListener('click', () => { const next = sheets[(sheets.indexOf(sheet) + dir + sheets.length) % sheets.length]; if (next === sheet) return; sheet.close(); openSheet(next); next.querySelector('.character-dialog-scroll').scrollTop = 0; document.body.classList.add('character-open-lock'); });
       sheet.append(step);
     }
     sheet.addEventListener('keydown', event => { if (event.key === 'ArrowRight') sheet.querySelector('.is-next').click(); else if (event.key === 'ArrowLeft') sheet.querySelector('.is-prev').click(); });
@@ -442,7 +461,7 @@
       if (more) more.open = true;
       open.addEventListener('click', event => {
         event.stopPropagation();
-        sheet.showModal();
+        openSheet(sheet);
         scroller.scrollTop = 0;
         close.focus({preventScroll:true});
         document.body.classList.add('character-open-lock');
@@ -472,7 +491,7 @@
     const open = document.createElement('button');
     open.type = 'button'; open.className = 'character-open friend-open'; open.innerHTML = 'くわしく見る <span aria-hidden="true">＋</span>'; open.setAttribute('aria-haspopup', 'dialog');
     bodyEl.append(open);
-    open.addEventListener('click', () => { sheet.showModal(); scroller.scrollTop = 0; close.focus({preventScroll: true}); document.body.classList.add('character-open-lock'); });
+    open.addEventListener('click', () => { openSheet(sheet); scroller.scrollTop = 0; close.focus({preventScroll: true}); document.body.classList.add('character-open-lock'); });
     close.addEventListener('click', () => sheet.close());
     sheet.addEventListener('click', event => { if (event.target === sheet) sheet.close(); });
     sheet.addEventListener('close', () => { if (!document.querySelector('dialog.character-dialog[open]')) document.body.classList.remove('character-open-lock'); });
@@ -480,7 +499,7 @@
 
   // Arriving with ?open=<name> (from a profile card in the city): that character's sheet opens straight away.
   { const want = new URLSearchParams(location.search).get('open'), sheet = want && sheets.find(s => s.dataset.key === want);
-    if (sheet) setTimeout(() => { sheet.showModal(); document.body.classList.add('character-open-lock'); }, 350); }
+    if (sheet) setTimeout(() => { openSheet(sheet); document.body.classList.add('character-open-lock'); }, 350); }
 
   // Keep the current page visible in the sideways-scrolling sub-page nav.
   const pageNav = document.querySelector('.page-nav'), currentLink = pageNav && pageNav.querySelector('[aria-current=page]');
@@ -574,7 +593,7 @@
      Frames load only when the section is near the viewport. Without motion the
      section stays a normal block with its first frame as a still image. */
   const orbit = document.querySelector('.orbit-scene');
-  if (orbit && motionOn()) {
+  if (orbit) {
     const total = Number(orbit.dataset.frames);
     const small = innerWidth < 700 || (navigator.connection && navigator.connection.saveData);
     const stride = small ? 2 : 1;
@@ -587,22 +606,33 @@
     const angleLabel = orbit.querySelector('.orbit-angle');
     const frameLabel = orbit.querySelector('.orbit-frame');
     const bar = orbit.querySelector('.orbit-bar');
-    let loading = false, current = 0, shown = -1, orbitFrame = 0, orbitVisible = false, activeStep = 0;
-    orbit.classList.add('is-scrub');
-    function loadFrames() {
-      if (loading) return;
-      loading = true;
-      let next = 0;
-      const pump = () => {
-        if (next >= indexes.length) return;
-        const slot = next++;
+    let current = 0, shown = -1, orbitFrame = 0, orbitVisible = false, activeStep = 0;
+    const pending = new Set(), failed = new Set();
+    let wanted = [];
+    // Prioritise the current position, even after a fast swipe or an anchor jump.
+    // The poster covers frame zero without downloading the sequence on page load.
+    function pump() {
+      if (!orbitVisible || !motionOn() || document.hidden) return;
+      for (const slot of wanted) {
+        if (pending.size >= (small ? 3 : 5)) break;
+        if (frames[slot] || pending.has(slot) || failed.has(slot)) continue;
+        pending.add(slot);
         const image = new Image();
         image.decoding = 'async';
-        image.onload = () => { frames[slot] = image; if (slot === 0) orbit.classList.add('is-ready'); shown = -1; pump(); };
-        image.onerror = pump;
-        image.src = `${orbit.dataset.path}${String(indexes[slot]).padStart(3, '0')}.webp`;
-      };
-      for (let i = 0; i < 6; i++) pump();
+        image.onload = () => { pending.delete(slot); frames[slot] = image; kickOrbit(); pump(); };
+        image.onerror = () => { pending.delete(slot); failed.add(slot); pump(); };
+        image.src = orbit.dataset.path + String(indexes[slot]).padStart(3, '0') + '.webp';
+      }
+    }
+    function prepareFrames(position, target) {
+      const direction = target < position ? -1 : 1;
+      wanted = [position, target];
+      for (let i = 1; i <= (small ? 9 : 16); i++) {
+        wanted.push(position + i * direction);
+        if (i <= 4) wanted.push(position - i * direction);
+      }
+      wanted = wanted.filter(slot => slot >= 0 && slot < frames.length);
+      pump();
     }
     function nearestLoaded(slot) {
       for (let distance = 0; distance < frames.length; distance++) {
@@ -613,17 +643,23 @@
     }
     function renderOrbit() {
       orbitFrame = 0;
-      if (!motionOn()) { orbit.classList.remove('is-scrub', 'is-ready'); return; }
+      if (!orbitVisible || document.hidden || !motionOn()) return;
       const box = orbit.getBoundingClientRect();
       const progress = Math.max(0, Math.min(1, -box.top / Math.max(1, box.height - innerHeight)));
       const target = progress * (frames.length - 1);
       current += (target - current) * .16;
       if (Math.abs(target - current) < .02) current = target;
+      if (!target && !current && !frames[0]) {
+        wanted = [0]; pump();
+      } else if (target || current) {
+        prepareFrames(Math.round(current), Math.round(target));
+      }
       const slot = nearestLoaded(Math.round(current));
       if (slot >= 0 && slot !== shown) {
         shown = slot;
         view.drawImage(frames[slot], 0, 0, 640, 1138);
-        glow.drawImage(frames[slot], 0, 0, 64, 114);
+        if (innerWidth > 860) glow.drawImage(frames[slot], 0, 0, 64, 114);
+        orbit.classList.add('is-ready');
       }
       const eased = current / Math.max(1, frames.length - 1);
       bar.style.setProperty('--orbit', eased.toFixed(3));
@@ -631,25 +667,66 @@
       frameLabel.textContent = `F ${String(indexes[Math.round(current)] || 1).padStart(3, '0')} / ${total}`;
       const step = progress < .36 ? 0 : progress < .7 ? 1 : 2;
       if (step !== activeStep) { activeStep = step; steps.forEach((el, index) => el.classList.toggle('is-active', index === step)); }
-      if (orbitVisible && (current !== target || slot !== Math.round(current))) orbitFrame = requestAnimationFrame(renderOrbit);
+      if (current !== target) orbitFrame = requestAnimationFrame(renderOrbit);
     }
-    const kickOrbit = () => { if (orbitVisible && !orbitFrame) orbitFrame = requestAnimationFrame(renderOrbit); };
-    new IntersectionObserver(entries => { if (entries[0].isIntersecting) loadFrames(); }, {rootMargin:'150% 0px'}).observe(orbit);
-    new IntersectionObserver(entries => { orbitVisible = entries[0].isIntersecting; kickOrbit(); }).observe(orbit);
+    function kickOrbit() {
+      if (orbitVisible && !orbitFrame && motionOn() && !document.hidden) orbitFrame = requestAnimationFrame(renderOrbit);
+    }
+    function syncOrbit() {
+      orbit.classList.toggle('is-scrub', motionOn());
+      if (!motionOn()) { orbit.classList.remove('is-ready'); shown = -1; }
+      else kickOrbit();
+    }
+    syncOrbit();
+    new MutationObserver(syncOrbit).observe(body, {attributes:true, attributeFilter:['class']});
+    new IntersectionObserver(entries => {
+      orbitVisible = entries[0].isIntersecting;
+      if (!orbitVisible) failed.clear();
+      kickOrbit();
+    }, {rootMargin:'180px 0px'}).observe(orbit);
     addEventListener('scroll', kickOrbit, {passive:true});
-    addEventListener('resize', kickOrbit, {passive:true});
-    setInterval(kickOrbit, 400);
+    addEventListener('resize', () => { shown = -1; kickOrbit(); }, {passive:true});
+    document.addEventListener('visibilitychange', kickOrbit);
   }
 
   /* ── 3D Pyonpy: three.js and the model load only when the stage is near ── */
   const pyonpyStage = document.getElementById('pyonpy-3d');
   if (pyonpyStage) {
-    pyonpyStage.hidden = false;
+    // Keep the floating player clear of the action buttons. The dock
+    // can still open the full player while the stage is on screen.
+    if (document.querySelector('.site-dock')) {
+      new IntersectionObserver(([entry]) => {
+        body.classList.toggle('viewing-pyonpy', entry.isIntersecting);
+      }).observe(pyonpyStage.querySelector('.pyonpy-panel'));
+    }
+    const retry = pyonpyStage.querySelector('.pyonpy-retry');
+    const buttons = pyonpyStage.querySelectorAll('[data-motion]');
+    let pending = false, attempt = 0;
+    function fallback(error) {
+      pyonpyStage.classList.remove('is-ready');
+      pyonpyStage.classList.add('has-error');
+      buttons.forEach(button => { button.disabled = true; button.setAttribute('aria-pressed','false'); });
+      retry.hidden = false;
+      console.warn('Pyonpy preview only', error);
+    }
+    async function loadStage() {
+      if (pending || pyonpyStage.classList.contains('is-ready')) return;
+      pending = true;
+      retry.hidden = true;
+      pyonpyStage.classList.remove('has-error');
+      try {
+        const module = await import('./pyonpy3d.js?v=20261212-3' + (attempt ? '&retry=' + attempt : ''));
+        await module.mountPyonpy(pyonpyStage, {motionOn, fallback});
+      } catch (error) { fallback(error); }
+      finally { pending = false; attempt++; }
+    }
+    retry.addEventListener('click', loadStage);
+    window.addEventListener('online', () => { if (!retry.hidden) loadStage(); });
     const stageObserver = new IntersectionObserver(entries => {
       if (!entries[0].isIntersecting) return;
       stageObserver.disconnect();
-      import('./pyonpy3d.js?v=20261111-8').then(module => module.mountPyonpy(pyonpyStage, {motionOn})).catch(() => { pyonpyStage.hidden = true; });
-    }, {rootMargin:'80% 0px'});
+      loadStage();
+    }, {rootMargin:'1000px 0px'});
     stageObserver.observe(pyonpyStage);
   }
 

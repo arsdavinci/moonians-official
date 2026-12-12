@@ -15,6 +15,7 @@
   <link rel="icon" href="assets/favicon.png?v=1" type="image/png" sizes="256x256">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=4">
   <meta name="apple-mobile-web-app-title" content="ムーニアンズ">
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
   <script>
     if (location.protocol !== 'file:') {
       const model = document.createElement('link');
@@ -23,16 +24,31 @@
       model.crossOrigin = 'anonymous';
       model.href = 'assets/city/pastel-moon-city.glb?v=20261120-2';
       document.head.append(model);
+      // Start the module graph while the HTML and styles are still loading.
+      for (const href of ['./city.js?v=20261212-5', './vendor/three/three.module.min.js', './vendor/three/three.core.min.js', './vendor/three/GLTFLoader.js']) {
+        const link = document.createElement('link');
+        link.rel = 'modulepreload'; link.href = href; document.head.append(link);
+      }
     }
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=M+PLUS+Rounded+1c:wght@700;800;900&family=Unbounded:wght@700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="city.css?v=20261120-entry3">
-  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+  <link rel="stylesheet" href="city.css?v=20261212-1">
   <script src="language.js?v=20261125-1"></script>
+  <link rel="stylesheet" href="moon-wallpapers.css?v=1">
+  <script src="moon-pass.js?v=2" defer></script>
+  <link rel="stylesheet" href="moon-guide.css?v=2">
   <script type="module">
-    if (location.protocol !== 'file:') await import('./city.js?v=20261120-entry3');
+    if (location.protocol !== 'file:') {
+      try { await import('./city.js?v=20261212-5'); }
+      catch (error) {
+        console.error(error);
+        document.body.classList.remove('is-loading', 'is-arriving');
+        document.body.classList.add('no-3d', 'is-exploring');
+        document.getElementById('city-error').hidden = false;
+      }
+    }
   </script>
 </head>
 <body class="city-page is-loading">
@@ -159,7 +175,7 @@
       logo.src = probe.href;
     }
   </script>
-  <noscript><style>.city-loader{display:none}.city-page{background:url("assets/moon-city.png") center/cover fixed}</style></noscript>
+  <noscript><style>.city-loader,.city-tools{display:none}body.city-page{background:url("assets/moon-city.webp") center/cover fixed}body.is-loading .city-main,body.is-loading .city-top{opacity:1}body.is-loading .city-main a,body.is-loading .city-top a{pointer-events:auto}</style></noscript>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "1cb8e603855941a5a322d69a4580dd87"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

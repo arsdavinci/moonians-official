@@ -76,7 +76,19 @@
       setTimeout(() => particle.remove(), 1450);
     }
   }
+  addEventListener('pageshow', updateStamps);
+  addEventListener('storage', updateStamps);
   function updateStamps() {
+    const pass = window.MoonPass;
+    if (pass) {
+      pass.visits().forEach(id => visited.add(id));
+      passport.querySelector('.passport-id span').textContent = pass.title(visited.size);
+      if (visited.size === 6) {
+        const gift = passport.querySelector('.moon-walls');
+        if (gift) gift.outerHTML = pass.wallpapers();
+        else passport.insertAdjacentHTML('beforeend', pass.wallpapers());
+      }
+    }
     dock.querySelector('.stamp-count').textContent = `${visited.size}/6`;
     passport.querySelectorAll('[data-stamp]').forEach(el => {
       const collected = visited.has(el.dataset.stamp);
@@ -91,7 +103,8 @@
       if (!entry.isIntersecting || visited.has(entry.target.id)) return;
       const destination = destinations.find(d => d.id===entry.target.id);
       visited.add(destination.id);
-      store.set('visits', [...visited]);
+      if (window.MoonPass) MoonPass.add(destination.id);
+      else store.set('visits', [...visited]);
       updateStamps();
       if (visited.size===6) { announce('6つの思い出がそろった！パスポートをのぞいてみて。'); celebrate(); }
       else announce(`${t(destination.title)} — ${t('スタンプを受け取ったよ。')} ${visited.size}/6`);
@@ -143,7 +156,7 @@
       const active=visited.has(d.id);
       return `<g transform="translate(${x},${y}) rotate(${i%2?6:-6})"><circle r="64" fill="${active?'#e5d5f6':'#f3ecfa'}" stroke="${active?'#ad82c9':'#cdbbdb'}" stroke-width="2" ${active?'':'stroke-dasharray="4 5"'}/><circle r="57" fill="none" stroke="#bca0cc"/><text text-anchor="middle" y="-5" font-size="30" fill="${active?'#7f5099':'#c4b4ce'}">${d.symbol}</text><text text-anchor="middle" y="20" font-size="12" fill="#695275">${t(d.title)}</text><text text-anchor="middle" y="36" font-size="8" fill="#9d7ab0">${active?'VISITED':'NEXT TIME'}</text></g>`;
     }).join('');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="680" height="800" viewBox="0 0 680 800"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#e9ddff"/><stop offset=".55" stop-color="#ffe2ee"/><stop offset="1" stop-color="#d6f8e7"/></linearGradient></defs><rect width="680" height="800" rx="32" fill="url(#bg)"/><rect x="25" y="25" width="630" height="750" rx="22" fill="none" stroke="#b59ac9"/><g font-family="sans-serif" fill="#44304f"><text x="60" y="90" font-size="13" letter-spacing="3">MOONIANS / VISITOR PASSPORT</text><text x="60" y="163" font-size="32" font-weight="700">${t('きみも、ムーニー。')}</text><text x="60" y="205" font-size="15">${t('月の内側で出会った、きみだけの思い出。')}</text><path d="M60 242H620" stroke="#b59ac9" stroke-dasharray="4 5"/><text x="60" y="275" font-size="12">EARTH VISITOR</text><text x="620" y="275" font-size="12" text-anchor="end">${visited.size} / 6 SPOTS EXPLORED</text>${stamps}<text x="340" y="660" font-size="15" text-anchor="middle">${t('地球を愛で満たそう。')}</text><text x="340" y="695" font-size="11" text-anchor="middle" fill="#9273a2">FROM THE MOON, WITH LOVE. / ${date}</text><text x="340" y="736" font-size="10" text-anchor="middle" fill="#9273a2">moonians-official.com</text></g></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="680" height="800" viewBox="0 0 680 800"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#e9ddff"/><stop offset=".55" stop-color="#ffe2ee"/><stop offset="1" stop-color="#d6f8e7"/></linearGradient></defs><rect width="680" height="800" rx="32" fill="url(#bg)"/><rect x="25" y="25" width="630" height="750" rx="22" fill="none" stroke="#b59ac9"/><g font-family="sans-serif" fill="#44304f"><text x="60" y="90" font-size="13" letter-spacing="3">MOONIANS / VISITOR PASSPORT</text><text x="60" y="163" font-size="32" font-weight="700">${t('きみも、ムーニー。')}</text><text x="60" y="205" font-size="15">${t('月の内側で出会った、きみだけの思い出。')}</text><path d="M60 242H620" stroke="#b59ac9" stroke-dasharray="4 5"/><text x="60" y="275" font-size="12">${window.MoonPass?.title(visited.size) || 'EARTH VISITOR'}</text><text x="620" y="275" font-size="12" text-anchor="end">${visited.size} / 6 SPOTS EXPLORED</text>${stamps}<text x="340" y="660" font-size="15" text-anchor="middle">${t('地球を愛で満たそう。')}</text><text x="340" y="695" font-size="11" text-anchor="middle" fill="#9273a2">FROM THE MOON, WITH LOVE. / ${date}</text><text x="340" y="736" font-size="10" text-anchor="middle" fill="#9273a2">moonians-official.com</text></g></svg>`;
     const url = URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
     const link=document.createElement('a');
     link.href=url; link.download='moonians-moon-passport.svg';
@@ -189,7 +202,7 @@
   applyTheme();
 
   const scenes = {
-    moon:{src:'assets/moon-city.png',alt:'ムーニアンズが暮らす月の内部都市。パステルの建物とうさぎのロボットが並ぶ街',name:'月の内部都市',coordinate:'01 / MOON CITY'},
+    moon:{src:'assets/moon-city.webp',alt:'ムーニアンズが暮らす月の内部都市。パステルの建物とうさぎのロボットが並ぶ街',name:'月の内部都市',coordinate:'01 / MOON CITY'},
     earth:{src:'assets/kabukicho-duo.jpg',alt:'歌舞月町。ピンクとミントのネオンがきらめく街',name:'歌舞月町',coordinate:'02 / NEON STREET'},
     studio:{src:'assets/lunar-studio.jpeg',alt:'月面を見渡す窓とホログラムの端末がある月のスタジオ',name:'月のスタジオ',coordinate:'03 / LUNAR STUDIO'},
     cockpit:{src:'assets/scene-cockpit.jpg',alt:'窓の外に銀河と惑星が広がる、パステルカラーの宇宙船コックピット',name:'宇宙船コックピット',coordinate:'04 / STAR COCKPIT'}

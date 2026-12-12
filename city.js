@@ -16,9 +16,40 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const easeInOut = k => (k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 const easeOut = k => 1 - Math.pow(1 - k, 3);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-function motionOff() {
-  try { if (JSON.parse(localStorage.getItem('moonians.motion')) === false) return true; } catch { /* optional */ }
-  return matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let motionPaused = false;
+try { motionPaused = localStorage.getItem('moonians.motion') === 'false'; } catch { /* optional */ }
+addEventListener('storage', event => {
+  if (event.key === 'moonians.motion' || event.key === null) motionPaused = event.newValue === 'false';
+});
+const motionOff = () => motionPaused || reducedMotion.matches;
+const phone = matchMedia('(pointer: coarse) and (max-width: 1024px)').matches;
+
+// Keep the exact meshes and animation tracks. Phones use smaller texture atlases.
+// Limit concurrent decoding so optional scenery cannot monopolise the main thread.
+const modelQueue = [];
+let loadingModels = 0;
+function loadDetail(url, onLoad, onError) {
+  modelQueue.push(async () => {
+    const mobile = phone && !url.includes('/plants/') && !url.includes('/zombie.glb');
+    let model;
+    try {
+      if (mobile) {
+        try { model = await modelLoader().loadAsync(url.replace('assets/', 'assets/mobile/')); }
+        catch { /* fall back to the original if the mobile copy is unavailable */ }
+      }
+      if (!model) model = await modelLoader().loadAsync(url);
+    } catch (error) { onError(error); return; }
+    onLoad(model);
+  });
+  pumpModels();
+}
+function pumpModels() {
+  if (body.classList.contains('no-3d')) { modelQueue.length = 0; return; }
+  while (modelQueue.length && loadingModels < (phone ? 3 : 6)) {
+    loadingModels++;
+    modelQueue.shift()().finally(() => { loadingModels--; pumpModels(); });
+  }
 }
 
 /* ───────────── sound: one volume for the music and the synthesised effects ───────────── */
@@ -31,9 +62,21 @@ const sound = (() => {
     if (v >= 0 && v <= 1) volume = v;
     wanted = JSON.parse(localStorage.getItem('moonians.sound')) === true;
   } catch { /* optional */ }
+  const ceiling = new URL(location.href).searchParams.has('quiet-test') ? .05 : 1;
+  let showTrack = null;
+  function playMusic() {
+    if (on && !document.hidden) (showTrack || bgm).play().catch(() => {});
+  }
+  function concert(track) {
+    showTrack?.pause();
+    showTrack = track;
+    if (track) bgm.pause();
+    apply(); playMusic();
+  }
   function apply() {
-    bgm.volume = clamp(volume, 0, 1);
-    if (master) master.gain.value = clamp(volume * 1.3, 0, 1);
+    bgm.volume = clamp(volume, 0, ceiling);
+    if (showTrack) showTrack.volume = bgm.volume;
+    if (master) master.gain.value = clamp(volume * 1.3, 0, ceiling);
     sliders.forEach(s => { if (s) s.value = Math.round(volume * 100); });
     if (out) out.textContent = Math.round(volume * 100);
     toggle.setAttribute('aria-pressed', String(on));
@@ -48,7 +91,7 @@ const sound = (() => {
   }
   function set(next) {
     on = next; wanted = next;
-    if (on) { ensure(); bgm.play().catch(() => { /* needs a tap first */ }); } else bgm.pause();
+    if (on) { ensure(); playMusic(); } else { bgm.pause(); showTrack?.pause(); }
     try { localStorage.setItem('moonians.sound', JSON.stringify(on)); } catch { /* optional */ }
     apply();
   }
@@ -58,7 +101,7 @@ const sound = (() => {
     apply();
   }
   function tone({f = 660, f2 = 0, d = .18, type = 'sine', g = .4, delay = 0}) {
-    if (!on || !ctx) return;
+    if (!on || !ctx || document.hidden) return;
     const o = ctx.createOscillator(), a = ctx.createGain(), t0 = ctx.currentTime + delay;
     o.type = type; o.frequency.setValueAtTime(f, t0);
     if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
@@ -66,7 +109,7 @@ const sound = (() => {
     o.connect(a).connect(master); o.start(t0); o.stop(t0 + d + .04);
   }
   function whoosh(d = 1.5) {
-    if (!on || !ctx) return;
+    if (!on || !ctx || document.hidden) return;
     const n = Math.floor(ctx.sampleRate * d), buffer = ctx.createBuffer(1, n, ctx.sampleRate), data = buffer.getChannelData(0);
     for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
     const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), a = ctx.createGain(), t0 = ctx.currentTime;
@@ -87,14 +130,14 @@ const sound = (() => {
   sliders.forEach(s => s && s.addEventListener('input', () => setVolume(s.value / 100)));
   document.addEventListener('moonians:languagechange', apply);
   // A returning visitor who chose sound gets it back on their first tap (browsers block it before that).
-  addEventListener('pointerdown', () => { if (wanted && !on && !body.classList.contains('is-loading')) set(true); }, {passive: true});
+  addEventListener('pointerdown', event => { if (wanted && !on && !body.classList.contains('no-3d') && !toggle.contains(event.target) && !body.classList.contains('is-loading')) set(true); }, {passive: true});
   // No sound while the page is not in front: another tab, another app, or the phone's screen off. It comes back when you return.
-  const quiet = () => { bgm.pause(); if (ctx && ctx.state === 'running') ctx.suspend(); };
-  const back = () => { if (!on) return; if (ctx && ctx.state === 'suspended') ctx.resume(); bgm.play().catch(() => { /* needs a tap first */ }); };
+  const quiet = () => { bgm.pause(); showTrack?.pause(); if (ctx && ctx.state === 'running') ctx.suspend(); };
+  const back = () => { if (!on) return; if (ctx && ctx.state === 'suspended') ctx.resume(); playMusic(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) quiet(); else back(); });
   addEventListener('pagehide', quiet); addEventListener('pageshow', () => { if (!document.hidden) back(); });
   apply();
-  return {set, setVolume, fx, get on() { return on; }, get wanted() { return wanted; }};
+  return {set, setVolume, concert, fx, stop() { on = false; quiet(); }, get on() { return on; }, get wanted() { return wanted; }};
 })();
 
 // Phone: the top-right controls open and close from one button, and close again when the city is touched.
@@ -113,9 +156,15 @@ const links = [...document.querySelectorAll('.city-menu a[data-place]')];
 const wait = seconds => new Promise(resolve => setTimeout(resolve, seconds * 1000));
 
 function fail() {
+  sound.stop();
   body.classList.add('no-3d', 'is-exploring');
+  body.classList.remove('mp-framing');
+  document.querySelector('.mp dialog[open]')?.close();
   body.classList.remove('is-loading', 'is-arriving');
+  body.classList.remove('is-meeting', 'is-asking', 'is-travelling');
   $('#city-error').hidden = false;
+  $('#city-wipe').classList.remove('is-on');
+  $('#city-profile').hidden = $('#city-enter').hidden = true;
 }
 
 let renderer;
@@ -123,10 +172,14 @@ try {
   renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: new URL(location.href).searchParams.has('quiet-test')});   // the test hook can save pictures of the canvas
 } catch { renderer = null; }
 
-if (!renderer) fail(); else start();
+if (!renderer) fail();
+else {
+  canvas.addEventListener('webglcontextlost', fail, {once: true});
+  start();
+}
 
 function start() {
-  let dpr = Math.min(devicePixelRatio || 1, 2);
+  let dpr = Math.min(devicePixelRatio || 1, phone ? 1.5 : 2);
   renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
@@ -253,8 +306,13 @@ function start() {
   const fogDay = new THREE.Color(0xe8e4ff), fogNight = new THREE.Color(0x1b1450);
   const sunDay = new THREE.Color(0xfff2ea), sunNight = new THREE.Color(0x8fa4ff);
   const hemiSkyDay = new THREE.Color(0xf4f6ff), hemiSkyNight = new THREE.Color(0x4a47b0), hemiGroundDay = new THREE.Color(0xe2d4ff), hemiGroundNight = new THREE.Color(0x3a2a80);
-  let night = 0, nightT = 0;
-  try { nightT = night = JSON.parse(localStorage.getItem('moonians.city-night')) === true ? 1 : 0; } catch { /* optional */ }
+  const localNight = () => { const h = new Date().getHours(); return h < 6 || h >= 18; };
+  let autoSky = true, nightT = Number(localNight());
+  try {
+    const saved = JSON.parse(localStorage.getItem('moonians.city-night'));
+    if (typeof saved === 'boolean') { autoSky = false; nightT = Number(saved); }
+  } catch { /* optional */ }
+  let night = nightT;
   scene.environment = environmentFor(night > .5 ? NIGHT_SKY : SKY);
   const uTime = {value: 0}, uGlow = {value: 1};
   const nightToggle = $('#night-toggle'), nightLabel = $('#night-label'), keep = {};
@@ -264,10 +322,23 @@ function start() {
     nightLabel.textContent = tr(nightT === 1 ? '昼にする' : '夜にする');
     body.classList.toggle('city-night', nightT === 1);
   }
-  if (nightToggle) nightToggle.addEventListener('click', () => {
-    nightT = nightT === 1 ? 0 : 1;
-    try { localStorage.setItem('moonians.city-night', JSON.stringify(nightT === 1)); } catch { /* optional */ }
-    sound.fx.pop(); showNight();
+  let prepareSkyline;
+  function setSky(value, save = true) {
+    autoSky = value === 'auto';
+    const next = Number(autoSky ? localNight() : value === 'night');
+    if (next !== nightT) {
+      nightT = next;
+      prepareSkyline?.(nightT);
+      if (nightT && loaded) loadNightCast();
+      showNight();
+    }
+    if (save) try {
+      if (autoSky) localStorage.removeItem('moonians.city-night');
+      else localStorage.setItem('moonians.city-night', JSON.stringify(Boolean(nightT)));
+    } catch { /* optional */ }
+  }
+  nightToggle?.addEventListener('click', () => {
+    setSky(nightT ? 'day' : 'night'); sound.fx.pop();
   });
   document.addEventListener('moonians:languagechange', showNight);
   showNight();
@@ -311,7 +382,10 @@ function start() {
   const starGeo = new THREE.BufferGeometry(); starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({size: 5, map: dot, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, fog: false, color: 0xffffff}));
   stars.frustumCulled = false; scene.add(stars);
+  let lastNight, lastPano;
   function applyNight(k) {
+    if (lastNight === k && lastPano === panoReady) return;
+    lastNight = k; lastPano = panoReady;
     const sk = sky.material.uniforms;
     ['c0', 'c1', 'c2', 'c3'].forEach((name, i) => sk[name].value.copy(skyDay[i]).lerp(skyNight[i], k));
     scene.fog.color.copy(fogDay).lerp(fogNight, k);
@@ -322,7 +396,9 @@ function start() {
     stageLight.intensity = lerp(6, 70, k); stageFill.intensity = lerp(0, 55, k);
     sk.panoMix.value = panoReady ? 1 - k : 0;
     uSkinGlow.value = lerp(.42, .16, k); uNight.value = k;   // the pictures light themselves a little, so shading does not darken their pastel colours
-    if (N.skylineDay) { N.skylineDay.material.opacity = 1 - k; N.skylineNight.material.opacity = k; N.skylineNight.visible = k > .01; N.skylineDay.visible = k < .99; }
+    for (const [mesh, opacity] of [[N.skylineDay, 1 - k], [N.skylineNight, k]]) {
+      if (mesh) { mesh.material.opacity = opacity; mesh.visible = opacity > .01; }
+    }
     if (N.mistLayers) N.mistLayers.forEach(m => m.material.color.setRGB(lerp(.925, .3, k), lerp(.894, .25, k), lerp(1, .52, k), THREE.SRGBColorSpace));
     stars.material.opacity = k; moonDisc.material.opacity = k * .95; sunDisc.material.opacity = (1 - k) * .95;
     if (keep.cloud) keep.cloud.emissiveIntensity = lerp(.34, .04, k);
@@ -345,12 +421,13 @@ function start() {
   const spinners = [[3.0, .5, .2, 0x8ffbe6], [3.5, -.4, .9, 0xff9bd0], [4.1, 1.2, -.3, 0xffffff]].map(([r, rx, ry, color]) => {
     const m = new THREE.Mesh(new THREE.TorusGeometry(r, .018, 6, 160), basic(color, .9)); m.rotation.set(rx, ry, 0); gate.add(m); return m;
   });
+  const ringMaterial = basic(0xff8fc8);
   let progressRing = null, progressShown = -1;
   function drawProgress(p) {
-    if (Math.abs(p - progressShown) < .01) return;
+    if (p === progressShown || (p < 1 && Math.abs(p - progressShown) < .01)) return;
     progressShown = p;
     if (progressRing) { gate.remove(progressRing); progressRing.geometry.dispose(); }
-    progressRing = new THREE.Mesh(new THREE.TorusGeometry(4.75, .07, 8, 200, Math.max(.001, p) * Math.PI * 2), basic(0xff8fc8));
+    progressRing = new THREE.Mesh(new THREE.TorusGeometry(4.75, .07, 8, 200, Math.max(.001, p) * Math.PI * 2), ringMaterial);
     progressRing.rotation.z = Math.PI / 2; gate.add(progressRing);
   }
   const warpN = 420, warpPos = new Float32Array(warpN * 3);
@@ -359,6 +436,7 @@ function start() {
   loadScene.add(new THREE.Points(warpGeo, new THREE.PointsMaterial({size: .7, map: dot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff0fb})));
 
   /* ── state ── */
+  let guide;
   let mode = 'loading';            // loading → gate → intro → orbit → fly
   let progress = 0, progressView = 0, loaded = false;
   const camPos = V(40, 95, 190), camLook = V(0, 10, 0);
@@ -434,7 +512,11 @@ function start() {
     cam: new THREE.PerspectiveCamera(), n: V(0, 1, 0), at: V(0, .285, 0), a: V(0, 0, 0), b: V(0, 0, 0), c: V(0, 0, 0), rot: new THREE.Matrix4(), plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4()};
   function setMirror(on) {
     if (on && !mirror.target) { const size = renderer.getDrawingBufferSize(new THREE.Vector2()); mirror.target = new THREE.WebGLRenderTarget(Math.max(256, Math.round(size.x / 2)), Math.max(256, Math.round(size.y / 2)), {depthBuffer: true}); mirror.tex.value = mirror.target.texture; }
-    mirror.on = on; if (!on) mirror.k.value = 0;
+    mirror.on = on;
+    if (!on) {
+      mirror.k.value = 0;
+      mirror.target?.dispose(); mirror.target = mirror.tex.value = null;
+    }
   }
   function drawMirror() {
     const floor = N.plazaArt; if (!mirror.on || !floor || camera.position.y <= mirror.at.y + .2) { mirror.k.value = 0; return; }
@@ -449,7 +531,7 @@ function start() {
     q.x = (Math.sign(clip.x) + pm.elements[8]) / pm.elements[0]; q.y = (Math.sign(clip.y) + pm.elements[9]) / pm.elements[5]; q.z = -1; q.w = (1 + pm.elements[10]) / pm.elements[14];
     clip.multiplyScalar(2 / clip.dot(q)); pm.elements[2] = clip.x; pm.elements[6] = clip.y; pm.elements[10] = clip.z + 1 - .003; pm.elements[14] = clip.w;
     const stage = N.stageArt; floor.visible = false; shadows.visible = false; if (stage) stage.visible = false;
-    renderer.setRenderTarget(mirror.target); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null);
+    renderer.setRenderTarget(mirror.target); renderer.render(scene, cam); renderer.setRenderTarget(null);
     floor.visible = true; shadows.visible = true; if (stage) stage.visible = true;
     mirror.k.value = lerp(mirror.k.value, lerp(.2, .42, uNight.value), .08);                         // fades in; stronger at night, when the neon is worth mirroring
   }
@@ -597,6 +679,7 @@ function start() {
     };
     let tick = 0;
     const glass = [], glows = [], catchers = [];
+    const glowBounds = new THREE.Box3();
     sunTestTick = () => {           // the models arrive one by one, so new ones are picked up as they come
       uSunMap.value = sun.shadow.map ? sun.shadow.map.texture : null;
       uSunDark.value = uSunMap.value ? state.dark / 100 * (1 - night) : 0;      // no sun at night, so its shade and shadows fade out with the daylight
@@ -612,7 +695,9 @@ function start() {
         for (const name of ['Anime_Screen', ...Array.from({length: 12}, (_, i) => 'Scr0' + (23 + i))]) { const node = N[name]; if (!node) continue;
           const at = V(0, 0, 0), big = name === 'Anime_Screen';
           node.getWorldPosition(at).add(V(0, 0, big ? 4 : 2.5).applyQuaternion(node.getWorldQuaternion(new THREE.Quaternion())));
+          glowBounds.expandByPoint(at);
           glows.push({at, color: new THREE.Color().setHSL((.62 + .3 * Math.sin(glows.length * 1.7) + 1) % 1, .75, .6).multiplyScalar(big ? 1.6 : 1)}); }
+        glowBounds.expandByScalar(30);
       }
       if (tick++ % 40 || !glows.length) return;
       if (!catchers.length && N.plazaArt) catchers.push(catcher(17.2, .3), catcher(2.62, .715));
@@ -624,7 +709,9 @@ function start() {
         o.updateWorldMatrix(true, false);
         const light = new Float32Array(pos.count * 3), turn = new THREE.Matrix3().getNormalMatrix(o.matrixWorld), p = V(0, 0, 0), n = V(0, 0, 0), d = V(0, 0, 0);
         for (let i = 0; i < pos.count; i++) {
-          p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); n.fromBufferAttribute(nor, i).applyMatrix3(turn).normalize();
+          p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+          if (!glowBounds.containsPoint(p)) continue; // every screen is over 30 units away
+          n.fromBufferAttribute(nor, i).applyMatrix3(turn).normalize();
           for (const g of glows) {
             const far = d.copy(g.at).sub(p).lengthSq(), near = Math.max(0, 1 - far / 900); if (!near || !far) continue;
             const k = near * near * Math.max(n.dot(d) / Math.sqrt(far) * .6 + .4, 0);
@@ -664,6 +751,12 @@ function start() {
     for (const [id, place] of Object.entries(PLACES)) { place.id = id; place.node = N[place.anchor]; }
 
     if (N.City_Mist) N.City_Mist.traverse(o => { o.renderOrder = 3; });   // the haze between the main level and the town below
+
+    // The halo shares Sky_Stars with the small stars. Move only its arc
+    // beyond the SNS airship's entire circular route, including the screens.
+    N.Sky_Stars?.traverse(node => {
+      if (node.isMesh && node.material.name === 'M_HALO') node.position.z -= 115;
+    });
 
     // Moon Vision: a real picture on the big screen, behind shutters that open when you arrive.
     const screen = N.Anime_Screen;
@@ -753,10 +846,15 @@ function start() {
       N.plazaArt.material.customProgramCacheKey = () => 'plaza-night-mirror';
     }
     // Far skyline: a painted band right round the horizon, day and night versions.
-    const band = file => { const map = textures.load(file, t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; }); map.repeat.set(3, 1);
+    const band = file => { const map = textures.load(file, t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; }, undefined, () => { map.userData.failed = true; }); map.repeat.set(3, 1);
       const m = new THREE.Mesh(new THREE.CylinderGeometry(310, 310, 216, 96, 1, true), new THREE.MeshBasicMaterial({map, transparent: true, side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: true}));
       m.position.y = -70 + 108; m.renderOrder = -5; scene.add(m); return m; };
-    N.skylineDay = band('assets/city/skyline-day.webp'); N.skylineNight = band('assets/city/skyline-night.webp');
+    prepareSkyline = value => {
+      if (value) N.skylineNight ??= band('assets/city/skyline-night.webp');
+      else N.skylineDay ??= band('assets/city/skyline-day.webp');
+      lastNight = undefined;
+    };
+    prepareSkyline(nightT);
 
     // Holographic neon icons: one turning above each landmark, the rest circling the inner ring bridge.
     const atlas = textures.load('assets/city/neon-icons.jpg', texture => { texture.colorSpace = THREE.SRGBColorSpace; });
@@ -932,7 +1030,7 @@ function start() {
     body.classList.remove('is-asking', 'is-travelling'); mode = 'orbit';
   }
   $('#enter-yes').addEventListener('click', enterPlace); $('#enter-no').addEventListener('click', backToCity);
-  addEventListener('keydown', event => { if (event.key === 'Escape') backToCity(); });
+  addEventListener('keydown', event => { if (event.key === 'Escape' && !guide?.framing) backToCity(); });
 
   let hotGame = false, hotSns = false;
   function hot(id, turn = true) {
@@ -981,7 +1079,7 @@ function start() {
   addEventListener('pointerdown', event => { byTouch = event.pointerType === 'touch' || event.pointerType === 'pen'; }, true);
   const disarm = () => { if (!armed) return; armed.classList.remove('is-armed'); armed = null; clearTimeout(armTimer); hot(null); hotSns = false; snsLink.classList.remove('is-hot'); if (mode === 'orbit') view.tiltT = .12; };
   const arm = link => {                 // true: this tap only pointed at it
-    if (!byTouch || armed === link) return false;
+    if (!byTouch || armed === link || body.classList.contains('no-3d')) return false;
     disarm(); armed = link; link.classList.add('is-armed'); link.dataset.again = tr('もう一度タップ'); sound.fx.hover();
     if (link === snsLink) { hotSns = true; snsLink.classList.add('is-hot'); } else if (link.dataset.place) hot(link.dataset.place);
     clearTimeout(armTimer); armTimer = setTimeout(disarm, 9000);
@@ -1010,12 +1108,23 @@ function start() {
   /* ── Pyonpy on the plaza stage ── */
   const LINES = ['ようこそ、パステルムーンシティへ！ 吾輩が案内するじょ〜。', '行きたい建物をタップしてだ！', 'ぶどうまんじゅう、食べたいんじゃ〜。', 'らんぴょん、どこ行ったんじゃろ？'];
   let lineIndex = 0, bubbleTimer = 0;
+  // Rigs move inside their parent group. Use a generous fixed envelope in
+  // mesh space so each camera can cull them independently, including reflections.
+  function cullRig(model, height) {
+    model.updateWorldMatrix(true, true);
+    model.traverse(mesh => {
+      if (!mesh.isSkinnedMesh) return;
+      const envelope = new THREE.Sphere(V(0, height / 2, 0), height * 1.5);
+      mesh.boundingSphere = envelope.applyMatrix4(mesh.matrixWorld.clone().invert());
+    });
+  }
   function loadPyonpy() {
-    modelLoader().load('assets/models/pyonpy.glb?v=20261120-1', gltf => {
+    loadDetail('assets/models/pyonpy.glb?v=20261120-1', gltf => {
       const model = gltf.scene, box = new THREE.Box3().setFromObject(model), size = box.getSize(V(0, 0, 0)), scale = 1.65 / size.y;
       model.scale.setScalar(scale);
       model.position.set(-(box.min.x + size.x / 2) * scale, -box.min.y * scale, -(box.min.z + size.z / 2) * scale);
-      model.traverse(node => { if (node.isMesh) { node.frustumCulled = false; (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => { m.envMapIntensity = .5; }); } });
+      model.traverse(node => { if (node.isMesh) { (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => { m.envMapIntensity = .5; }); } });
+      cullRig(model, 1.65);
       pyon = new THREE.Group(); pyon.position.set(0, .68, 0); pyon.add(model); scene.add(pyon); pyonShadow = blobShadow(1.3);
       pyonMixer = new THREE.AnimationMixer(model);
       gltf.animations.forEach(clip => {
@@ -1026,7 +1135,7 @@ function start() {
       pyonMixer.addEventListener('finished', () => { if (move && move.once) dance(); else if (move) playPyon(pyonActions[move.clip] ? move.clip : 'Idle'); });
       dance();
       burst(V(0, 2, 0), PASTEL, 50, 6, .8);
-    }, undefined, () => { /* the city works without him */ });
+    }, () => { /* the city works without him */ });
   }
   // The landmark models made from the design sheets (Meshy). Each replaces the hand-built one once it has loaded.
   const MODELS = {
@@ -1040,22 +1149,22 @@ function start() {
   const landmarkModels = {};
   function loadLandmarks() {
     for (const [id, spec] of Object.entries(MODELS)) {
-      spec.hide.forEach(name => { if (N[name]) N[name].visible = false; });
+      // Keep the original building visible until the detailed one is ready.
       let tries = 0;
       const giveUp = () => {             // a failed download is tried again; only after three failures does the simple stand-in come back
         if (++tries < 3) { setTimeout(fetchModel, 1500 * tries); return; }
         spec.hide.forEach(name => { if (N[name]) N[name].visible = true; }); if (id === 'anime' && N.bigScreen) N.bigScreen.visible = false;
       };
-      const fetchModel = () => modelLoader().load(`assets/city/lm/${id}.glb?v=20261120-1`, gltf => {
+      const fetchModel = () => loadDetail(`assets/city/lm/${id}.glb?v=20261120-1`, gltf => {
         const model = gltf.scene;
         model.traverse(node => { if (node.isMesh) (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => { m.envMapIntensity = .45; m.roughness = .5; m.metalness = 0; nightLights(m); }); });
         model.scale.setScalar(spec.height);
+        spec.hide.forEach(name => { if (N[name]) N[name].visible = false; });
         if (id === 'game') {
           N.UFO.traverse(node => { if (node.isMesh && node.parent !== N.UFO_BeamMesh && node !== N.UFO_BeamMesh) node.visible = false; });
           model.position.y = -spec.height * .42; N.UFO.add(model);
         } else {
           const anchor = PLACES[id].node; model.position.copy(anchor.position); model.quaternion.copy(anchor.quaternion); scene.add(model);
-          spec.hide.forEach(name => { if (N[name]) N[name].visible = false; });
         }
         if (id === 'friends') {        // the round display on the bunny building shows Yanavis's expressions, one after another
           // The display is tilted and domed, so the picture is laid on it: the surface is measured at a grid of points
@@ -1083,7 +1192,7 @@ function start() {
           bigFace = {map, face, now: 0, until: 0, pop: 0};
         }
         landmarkModels[id] = model; if (id === 'anime' && N.bigScreen) N.bigScreen.visible = true;
-      }, undefined, giveUp);
+      }, giveUp);
       fetchModel();
     }
   }
@@ -1161,6 +1270,12 @@ function start() {
     }
     return false;
   }
+  canvas.addEventListener('webglcontextlost', () => {
+    for (const player of [...videos, ...Object.values(snsPlayers)]) {
+      player.active = false;
+      player.el.pause();
+    }
+  }, {once:true});
   function playScreen(player) {
     if (!player.el.hasAttribute('src')) player.el.src = player.url;
     player.el.play().catch(() => { /* retry eligible screens on the next gesture */ });
@@ -1302,7 +1417,7 @@ function start() {
     const featured = big.userData.entry;
     featured.el.addEventListener('loadeddata', updateAnimePicture, {once: true});
     updateAnimePicture();
-    featured.el.preload = 'auto'; featured.el.src = featured.url;
+    // Keep the poster until the screen approaches the camera's view.
     const holder = new THREE.Group(); holder.position.copy(anchor.position); holder.quaternion.copy(anchor.quaternion);
     big.position.set(0, 10.5, 5.8); holder.add(big); scene.add(holder); N.bigScreen = holder; holder.visible = !!landmarkModels.anime;   // shown once its building is there
   }
@@ -1328,7 +1443,7 @@ function start() {
     robot:   {height: 1.9, yaw: 0, route: circle(16, .3), speed: -1.7, glide: true, view: 'out', kicker: 'Y.A.N.A.V.I.S', role: '人工知能', name: 'ヤナビス',
               text: '翻訳酸素カプセルから聞こえる声の主。ぴょんぴーのムーニアン語を、日本語に同時翻訳してくれる人工知能です。'}
   };
-  // Zompy only comes out at night: four of them shamble round the plaza and along the main road.
+  // Zompy only comes out at night.
   const ZOMPY = {height: 1.75, yaw: 0, speed: .5, file: 'zombie', fit: true, night: true, zombie: true, photo: 'zombie', sheet: 'zombie-bunny',
     kicker: 'ZOMPY', role: '夜の住人', name: 'ゾンピー', text: 'ミントグリーンの毛並みに、つぎはぎと舌ぺろ。夜になると、どこからともなく街に現れて、ふらふら歩き回ります。ちょっとこわいけど、どこかにくめないやつ。'};
   const ring = (r, wobble, turns, phase) => tour(Array.from({length: 12}, (_, i) => { const a = i / 12 * Math.PI * 2 * turns + phase, rr = r + Math.sin(i * 2.1 + phase) * wobble; return [Math.cos(a) * rr, .3, Math.sin(a) * rr]; }));
@@ -1348,70 +1463,99 @@ function start() {
   const pyonMember = {id: 'pyon', actions: {}, stopped: false, spec: {height: 1.65, view: [.35, 1], kicker: 'PYONPY', role: 'ボケ担当', name: 'ぴょんぴー',
     text: '超ポジティブで、みんなの兄貴分。月と地球を笑いでつなぐ、もふもふのボケ担当。三日月大使館のエースで、新人のらんぴょんのお手本です。'}};
   let meeting = null, shift = 0, shiftT = 0, profileRide = false;
+  // One download and one decode for all eight Zompys. Each needs its own
+  // bones for the walk cycle, but the meshes can share their geometry.
+  let nightCastRequested = false;
+  function loadNightCast() {
+    if (nightCastRequested) return;
+    nightCastRequested = true;
+    loadDetail('assets/city/cast/zombie.glb?v=20261120-1', gltf => {
+      Object.entries(CAST).forEach(([id, spec], index) => {
+        if (!spec.zombie) return;
+        const copy = gltf.scene.clone(), original = [], clones = new Map();
+        gltf.scene.traverse(node => original.push(node));
+        let i = 0;
+        copy.traverse(node => clones.set(original[i++], node));
+        for (const [source, node] of clones) {
+          if (!node.isSkinnedMesh) continue;
+          node.skeleton = source.skeleton.clone();
+          node.skeleton.bones = source.skeleton.bones.map(bone => clones.get(bone));
+          node.bind(node.skeleton, source.bindMatrix);
+          node.material = source.material.clone();
+        }
+        addMember(id, spec, index, {scene: copy, animations: gltf.animations});
+      });
+    }, () => { nightCastRequested = false; });
+  }
   function loadCast() {
+    if (nightT) loadNightCast();
     Object.entries(CAST).forEach(([id, spec], index) => {
-      modelLoader().load(`assets/city/cast/${spec.file || id}.glb?v=20261120-1`, gltf => {
-        const model = gltf.scene; model.scale.setScalar(spec.height); model.rotation.y = spec.yaw;
-        if (spec.fit) {                // a model in its own units: stand it on the ground at the wanted height
-          model.scale.setScalar(1); model.updateMatrixWorld(true);
-          const box = new THREE.Box3().setFromObject(model), size = box.getSize(V(0, 0, 0)), k = spec.height / size.y;
-          model.scale.setScalar(k); model.position.set(-(box.min.x + size.x / 2) * k, -box.min.y * k, -(box.min.z + size.z / 2) * k);
-        }
-        model.traverse(node => { if (node.isMesh) { node.frustumCulled = false; (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => { m.envMapIntensity = .5; m.roughness = .55; m.metalness = 0; }); } });
-        const group = new THREE.Group(); group.add(model); scene.add(group);
-        if (spec.holo) {               // a projected figure: see-through, blue-tinted, scan lines, a flicker, and a beam of light under her feet
-          model.traverse(node => { if (!node.isMesh) return;
-            const material = new THREE.MeshBasicMaterial({map: node.material.map, transparent: true, toneMapped: false});
-            material.onBeforeCompile = shader => {
-              shader.uniforms.uTime = uTime;
-              shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
-                .replace('#include <map_fragment>', '#include <map_fragment>\nfloat hl = dot(diffuseColor.rgb, vec3(0.3333)); float hs = 0.72 + 0.28 * sin(gl_FragCoord.y * 1.5 - uTime * 6.0);\nfloat hf = 0.93 + 0.07 * sin(uTime * 23.0) - 0.3 * step(0.988, fract(sin(floor(uTime * 6.0)) * 43758.5));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(hl) * vec3(0.6, 1.0, 1.15) + vec3(0.12, 0.3, 0.42), 0.5) * hs * hf * 1.2; diffuseColor.a *= 0.82 * hf;');
-            };
-            material.customProgramCacheKey = () => 'holo-figure'; node.material = material; });
-          const beam = new THREE.Mesh(new THREE.CylinderGeometry(4.2, .5, spec.holo[1] - .3, 28, 1, true), new THREE.MeshBasicMaterial({color: 0x8fe9ff, transparent: true, opacity: .2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false}));
-          beam.position.set(spec.holo[0], (spec.holo[1] + .3) / 2, spec.holo[2]); scene.add(beam);
-          const pad = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, .08, 40), new THREE.MeshBasicMaterial({color: 0xbff4ff, transparent: true, opacity: .32, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false}));
-          pad.position.set(spec.holo[0], spec.holo[1], spec.holo[2]); scene.add(pad);
-        }
-        const mixer = new THREE.AnimationMixer(model), actions = {};
-        gltf.animations.forEach(clip => { actions[clip.name] = mixer.clipAction(clip); });
-        // Characters with a full skeleton come with a seated or dancing clip; that is their everyday pose.
-        if (actions.Sit) actions.Idle = actions.Walk = actions.Sit;
-        if (actions.Dance) actions.Idle = actions.Walk = actions.Dance;
-        if (spec.zombie) {             // glowing parts: wherever the model is painted green, it shines like an LED
-          model.traverse(node => { if (!node.isMesh) return; const mat = node.material;
-            mat.onBeforeCompile = shader => { shader.uniforms.uTime = uTime;
-              shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
-                .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vec3(0.74, 1.2, 0.98) * 1.3;')   // the model is painted grey-green: lift it to his mint colour
-                .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\nfloat led = smoothstep(0.03, 0.12, vColor.g - max(vColor.r, vColor.b));\ntotalEmissiveRadiance += vColor.rgb * (0.16 + led * (1.5 + 0.5 * sin(uTime * 3.0)));\n#endif'); };
-            mat.customProgramCacheKey = () => 'zompy-led'; });
-          const scream = gltf.animations[0]; if (scream) actions.React = mixer.clipAction(scream);
-        }
-        const member = {id, spec, group, mixer, actions, active: null, d: index * 7, facing: 0, stopped: false, head: model.getObjectByName('Hips') ? model.getObjectByName('Head') : null, chest: model.getObjectByName('Hips') ? (model.getObjectByName('Spine02') || model.getObjectByName('Spine')) : null, look: 0, hop: 0};
-        member.proxy = new THREE.Mesh(new THREE.SphereGeometry(spec.height * .62, 10, 8)); member.proxy.userData = {kind: 'cast', id}; proxies.push(member.proxy);
-        mixer.addEventListener('finished', () => playCast(member, member.stopped || spec.glide || spec.ride ? 'Idle' : spec.dance ? 'React' : 'Walk'));
-        if (id === 'robot') {          // Yanavis's face is a display: six expressions that change by themselves and when it is clicked
-          const map = textures.load('assets/city/yanavis-faces.webp', t => { t.colorSpace = THREE.SRGBColorSpace; }); map.repeat.set(1 / 6, 1);
-          // The display is a curved cap that hugs the round head, instead of a flat disc standing off it.
-          const R = .262, geo = new THREE.PlaneGeometry(.31, .31, 18, 18), pos = geo.attributes.position;
-          for (let i = 0; i < pos.count; i++) { const d2 = pos.getX(i) ** 2 + pos.getY(i) ** 2; pos.setZ(i, Math.sqrt(Math.max(0, R * R - d2)) + .004); }
-          const face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({map, transparent: true, toneMapped: false}));
-          face.position.set(0, .612, 0); model.add(face);
-          // Its face sits on the body section of the rig (the "head" bone of this model only carries the ears), so fix it there.
-          const faceBone = model.getObjectByName('chest'); if (faceBone) { group.updateMatrixWorld(true); faceBone.attach(face); }
-          member.face = {map, now: 0, until: 0, set(i, seconds) { this.now = i; this.until = time + seconds; map.offset.x = i / 6; }};
-        }
-        if (!spec.holo && !spec.ride) member.shadow = blobShadow(spec.height * .62);
-        if (spec.zombie) {
-          const bone = n => model.getObjectByName('mixamorig' + n) || model.getObjectByName('mixamorig:' + n);
-          member.zb = Object.fromEntries(['Spine', 'Spine2', 'Head', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'].map(n => [n, bone(n)]));
-          member.rest = []; model.traverse(o => { if (o.isBone) member.rest.push([o, o.quaternion.clone()]); });
-          member.d = index * 11; group.visible = false;
-          mixer.addEventListener('finished', () => { if (actions.React) actions.React.stop(); member.active = null; });
-        }
-        playCast(member, 'Walk'); cast.push(member);
-      }, undefined, () => { /* the city works without them */ });
+      if (spec.zombie) return;
+      loadDetail(`assets/city/cast/${spec.file || id}.glb?v=20261120-1`,
+        gltf => addMember(id, spec, index, gltf), () => { /* the city works without them */ });
     });
+  }
+  function addMember(id, spec, index, gltf) {
+    const model = gltf.scene; model.scale.setScalar(spec.height); model.rotation.y = spec.yaw;
+    if (spec.fit) {                // a model in its own units: stand it on the ground at the wanted height
+      model.scale.setScalar(1); model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model), size = box.getSize(V(0, 0, 0)), k = spec.height / size.y;
+      model.scale.setScalar(k); model.position.set(-(box.min.x + size.x / 2) * k, -box.min.y * k, -(box.min.z + size.z / 2) * k);
+    }
+    model.traverse(node => { if (node.isMesh) { (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => { m.envMapIntensity = .5; m.roughness = .55; m.metalness = 0; }); } });
+    cullRig(model, spec.height);
+    const group = new THREE.Group(); group.add(model); scene.add(group);
+    if (spec.holo) {               // a projected figure: see-through, blue-tinted, scan lines, a flicker, and a beam of light under her feet
+      model.traverse(node => { if (!node.isMesh) return;
+        const material = new THREE.MeshBasicMaterial({map: node.material.map, transparent: true, toneMapped: false});
+        material.onBeforeCompile = shader => {
+          shader.uniforms.uTime = uTime;
+          shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+            .replace('#include <map_fragment>', '#include <map_fragment>\nfloat hl = dot(diffuseColor.rgb, vec3(0.3333)); float hs = 0.72 + 0.28 * sin(gl_FragCoord.y * 1.5 - uTime * 6.0);\nfloat hf = 0.93 + 0.07 * sin(uTime * 23.0) - 0.3 * step(0.988, fract(sin(floor(uTime * 6.0)) * 43758.5));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(hl) * vec3(0.6, 1.0, 1.15) + vec3(0.12, 0.3, 0.42), 0.5) * hs * hf * 1.2; diffuseColor.a *= 0.82 * hf;');
+        };
+        material.customProgramCacheKey = () => 'holo-figure'; node.material = material; });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(4.2, .5, spec.holo[1] - .3, 28, 1, true), new THREE.MeshBasicMaterial({color: 0x8fe9ff, transparent: true, opacity: .2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false}));
+      beam.position.set(spec.holo[0], (spec.holo[1] + .3) / 2, spec.holo[2]); scene.add(beam);
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, .08, 40), new THREE.MeshBasicMaterial({color: 0xbff4ff, transparent: true, opacity: .32, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false}));
+      pad.position.set(spec.holo[0], spec.holo[1], spec.holo[2]); scene.add(pad);
+    }
+    const mixer = new THREE.AnimationMixer(model), actions = {};
+    gltf.animations.forEach(clip => { actions[clip.name] = mixer.clipAction(clip); });
+    // Characters with a full skeleton come with a seated or dancing clip; that is their everyday pose.
+    if (actions.Sit) actions.Idle = actions.Walk = actions.Sit;
+    if (actions.Dance) actions.Idle = actions.Walk = actions.Dance;
+    if (spec.zombie) {             // glowing parts: wherever the model is painted green, it shines like an LED
+      model.traverse(node => { if (!node.isMesh) return; const mat = node.material;
+        mat.onBeforeCompile = shader => { shader.uniforms.uTime = uTime;
+          shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+            .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vec3(0.74, 1.2, 0.98) * 1.3;')   // the model is painted grey-green: lift it to his mint colour
+            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\nfloat led = smoothstep(0.03, 0.12, vColor.g - max(vColor.r, vColor.b));\ntotalEmissiveRadiance += vColor.rgb * (0.16 + led * (1.5 + 0.5 * sin(uTime * 3.0)));\n#endif'); };
+        mat.customProgramCacheKey = () => 'zompy-led'; });
+      const scream = gltf.animations[0]; if (scream) actions.React = mixer.clipAction(scream);
+    }
+    const member = {id, spec, group, mixer, actions, active: null, d: index * 7, facing: 0, stopped: false, head: model.getObjectByName('Hips') ? model.getObjectByName('Head') : null, chest: model.getObjectByName('Hips') ? (model.getObjectByName('Spine02') || model.getObjectByName('Spine')) : null, look: 0, hop: 0};
+    member.proxy = new THREE.Mesh(new THREE.SphereGeometry(spec.height * .62, 10, 8)); member.proxy.userData = {kind: 'cast', id}; proxies.push(member.proxy);
+    mixer.addEventListener('finished', () => playCast(member, member.stopped || spec.glide || spec.ride ? 'Idle' : spec.dance ? 'React' : 'Walk'));
+    if (id === 'robot') {          // Yanavis's face is a display: six expressions that change by themselves and when it is clicked
+      const map = textures.load('assets/city/yanavis-faces.webp', t => { t.colorSpace = THREE.SRGBColorSpace; }); map.repeat.set(1 / 6, 1);
+      // The display is a curved cap that hugs the round head, instead of a flat disc standing off it.
+      const R = .262, geo = new THREE.PlaneGeometry(.31, .31, 18, 18), pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) { const d2 = pos.getX(i) ** 2 + pos.getY(i) ** 2; pos.setZ(i, Math.sqrt(Math.max(0, R * R - d2)) + .004); }
+      const face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({map, transparent: true, toneMapped: false}));
+      face.position.set(0, .612, 0); model.add(face);
+      // Its face sits on the body section of the rig (the "head" bone of this model only carries the ears), so fix it there.
+      const faceBone = model.getObjectByName('chest'); if (faceBone) { group.updateMatrixWorld(true); faceBone.attach(face); }
+      member.face = {map, now: 0, until: 0, set(i, seconds) { this.now = i; this.until = time + seconds; map.offset.x = i / 6; }};
+    }
+    if (!spec.holo && !spec.ride) member.shadow = blobShadow(spec.height * .62);
+    if (spec.zombie) {
+      const bone = n => model.getObjectByName('mixamorig' + n) || model.getObjectByName('mixamorig:' + n);
+      member.zb = Object.fromEntries(['Spine', 'Spine2', 'Head', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'].map(n => [n, bone(n)]));
+      member.rest = []; model.traverse(o => { if (o.isBone) member.rest.push([o, o.quaternion.clone()]); });
+      member.d = index * 11; group.visible = false;
+      mixer.addEventListener('finished', () => { if (actions.React) actions.React.stop(); member.active = null; });
+    }
+    playCast(member, 'Walk'); cast.push(member);
   }
   function playCast(member, name, once = false) {
     const next = member.actions[name]; if (!next) return;
@@ -1538,7 +1682,7 @@ function start() {
     nameEl.style.transform = `translate(${((tmp.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - tmp.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
   }
   canvas.addEventListener('pointermove', event => {
-    if (event.pointerType !== 'mouse' || event.buttons) return;
+    if (guide?.framing || event.pointerType !== 'mouse' || event.buttons) return;
     hovered = mode === 'orbit' || mode === 'meet' ? castAt(event.clientX, event.clientY, mode === 'meet' ? meeting : null) : null;
     canvas.style.cursor = hovered ? 'pointer' : '';
   });
@@ -1574,7 +1718,8 @@ function start() {
   }
   function applyOffset() {
     const w = innerWidth, h = innerHeight;
-    if (w < 760) camera.setViewOffset(w, h, 0, h * (.15 + .14 * Math.abs(shift)), w, h);   // on a phone the card fills the lower half, so the subject sits in the upper half
+    if (guide?.framing) camera.clearViewOffset();
+    else if (w < 760) camera.setViewOffset(w, h, 0, h * (.15 + .14 * Math.abs(shift)), w, h);   // on a phone the card fills the lower half, so the subject sits in the upper half
     else if (shift !== 0) camera.setViewOffset(w, h, -w * (shift > 0 ? .1 : .11) * shift, 0, w, h);   // profile: character on the right; question: place on the left
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
@@ -1636,7 +1781,7 @@ function start() {
     $('#profile-name').textContent = tr(m.spec.name); $('#profile-text').textContent = tr(m.spec.text);
     { const key = m.spec.sheet || {pyon: 'pyonpy', luva: 'zaluva', pt: 'ptputy', robot: 'yanabisu'}[m.id] || m.id, lang = new URL(location.href).searchParams.get('lang') || document.documentElement.lang || 'ja';
       $('#profile-more').href = `friends.html?open=${key}&lang=${lang}`; }   // their full profile, opened
-    profileEl.hidden = false; mode = 'meet'; profileRide = !!m.spec.ride;
+    profileEl.hidden = false; profileEl.scrollTop = 0; mode = 'meet'; profileRide = !!m.spec.ride;
     $('#profile-link').focus({preventScroll: true});
   }
   async function leave() {
@@ -1647,7 +1792,7 @@ function start() {
     m.stopped = false; playCast(m, m.spec.ride || m.spec.glide ? 'Idle' : 'Walk'); meeting = null; body.classList.remove('is-meeting'); mode = 'orbit';
   }
   $('#profile-close').addEventListener('click', leave);
-  addEventListener('keydown', event => { if (event.key === 'Escape') leave(); });
+  addEventListener('keydown', event => { if (event.key === 'Escape' && !guide?.framing) leave(); });
   $('#profile-more').addEventListener('click', event => { event.preventDefault(); const href = event.currentTarget.href; sound.fx.select(); wipeEl.classList.add('is-on'); setTimeout(() => { location.href = href; }, 720); });
   $('#profile-link').addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -1655,7 +1800,7 @@ function start() {
     sound.fx.select(); wipeEl.classList.add('is-on'); setTimeout(() => { location.href = href; }, 720);
   });
   canvas.addEventListener('click', event => {
-    if (mode !== 'meet' || !meeting) return;
+    if (mode !== 'meet' || !meeting || guide?.framing) return;
     // Someone else in view? Clicking them goes straight over to them.
     const other = castAt(event.clientX, event.clientY, meeting), hit = other ? {object: {userData: {id: other.id}}} : null;
     if (hit) {
@@ -1676,13 +1821,13 @@ function start() {
       const mine = near.filter(o => o.tree === (group === 'tree'));
       KINDS[group].forEach(([file, height], k) => {
         const list = mine.filter((_, i) => i % KINDS[group].length === k); if (!list.length) return;
-        modelLoader().load(`assets/city/plants/${file}.glb?v=20261120-1`, gltf => {
+        loadDetail(`assets/city/plants/${file}.glb?v=20261120-1`, gltf => {
           let mesh = null; gltf.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; }); if (!mesh) return;
           mesh.material.envMapIntensity = .4; mesh.material.roughness = .6; mesh.material.metalness = 0;
           const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length);
           list.forEach((o, i) => { dummy.position.copy(o.p); dummy.rotation.set(0, i * 2.4, 0); dummy.scale.setScalar(height * o.s * (.85 + (i % 3) * .1)); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); });
           inst.frustumCulled = false; scene.add(inst);
-        }, undefined, () => { /* optional */ });
+        }, () => { /* optional */ });
       });
     }
     const PICS = {bush: ['bush-pink', 'bush-purple', 'bush-yellow', 'bush-mix'], tree: ['tree-round', 'tree-tall', 'tree-fruit']};
@@ -1784,8 +1929,8 @@ function start() {
   ];
   const traffic = []; let lineup = false;
   function loadTraffic() {
-    for (const [id, spec] of Object.entries(CARS)) {
-      modelLoader().load(`assets/city/cars/${id}.glb?v=20261120-1`, gltf => {
+    for (const [id, spec] of Object.entries(CARS).sort(([a], [b]) => Number(b === 'airship') - Number(a === 'airship'))) {
+      loadDetail(`assets/city/cars/${id}.glb?v=20261120-1`, gltf => {
         gltf.scene.traverse(node => { if (node.isMesh) (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => { m.envMapIntensity = .5; m.roughness = .45; m.metalness = 0; if (id !== 'airship') nightLights(m); else shipLights(m); if (id === 'roadster') glassy(m); if (id === 'airship') node.renderOrder = -.5; }); });
         FLEET.filter(f => f[0] === id).forEach(([, route, speed, start], i) => {
           const body = gltf.scene.clone(); body.scale.setScalar(spec.height); body.rotation.y = spec.yaw;
@@ -1793,7 +1938,8 @@ function start() {
           if (id === 'airship') {       // the video sits flat inside the monitor's rim (measured on the model), with a raised frame round it
             const rim = new THREE.MeshStandardMaterial({color: 0x63d8cf, roughness: .5, metalness: 0});
             for (const side of [1, -1]) {
-              const set = new THREE.Group(); set.position.set(-.052, .562, .297 * side);   // far enough out that no fold of the hull pokes through the picture if (side < 0) set.rotation.y = Math.PI;
+              const set = new THREE.Group(); set.position.set(-.052, .562, .297 * side);   // far enough out that no fold of the hull pokes through the picture
+              if (side < 0) set.rotation.y = Math.PI;
               set.add(snsScreen(.404, .208));
               for (const [w, h, x, y] of [[.44, .018, 0, .113], [.44, .018, 0, -.113], [.018, .208, -.211, 0], [.018, .208, .211, 0]]) {
                 const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, .06), rim); bar.position.set(x, y, -.014); set.add(bar);
@@ -1804,7 +1950,7 @@ function start() {
           if (id === 'airship') { const p = new THREE.Mesh(new THREE.SphereGeometry(45, 10, 8)); p.userData = {kind: 'airship', id}; proxies.push(p); car.userData.proxy = p; }
           traffic.push({id, car, body, routeName: route, route: ROUTES[route], speed, d: id === 'airship' && airshipStart !== null ? airshipStart : start, phase: Math.random() * 6, air: /air|lift/.test(route), shadow: /air|lift|sky/.test(route) ? null : blobShadow(spec.height * 1.5)});
         });
-      }, undefined, () => { /* traffic is optional */ });
+      }, () => { /* traffic is optional */ });
     }
   }
   const carPos = V(0, 0, 0), carNext = V(0, 0, 0);
@@ -1819,7 +1965,7 @@ function start() {
         if (N.UFO) mind(N.UFO.position, 11, 7, .3);
         t.ease = lerp(t.ease ?? 1, slow, 1 - Math.pow(.05, dt)); t.dodge = lerp(t.dodge ?? 0, dodge, 1 - Math.pow(.25, dt));
       }
-      if (!still && !t.halt) t.d += t.speed * dt * (t.ease ?? 1);
+      if (!still && !t.halt && !(guide?.framing && meeting?.spec.ride === t.id && t.routeName === 'plaza')) t.d += t.speed * dt * (t.ease ?? 1);
       t.route.at(t.d, carPos); carPos.y += t.dodge ?? 0; t.route.at(t.d + Math.sign(t.speed) * .6, carNext);
       if (t.shadow) t.shadow.position.set(carPos.x, carPos.y + .035, carPos.z);
       t.car.position.copy(carPos); t.car.position.y += (t.air ? .5 : .12) * Math.sin(time * (t.air ? 1.6 : 2.4) + t.phase) + (t.air ? 0 : .25);
@@ -1853,10 +1999,10 @@ function start() {
   let pinch = 0, travelled = 0, downAt = 0;
   canvas.addEventListener('pointerdown', event => {
     if (mode === 'intro') { skipIntro(); return; }
-    if (mode !== 'orbit') return;
+    if (mode !== 'orbit' || guide?.framing) return;
     try { canvas.setPointerCapture(event.pointerId); } catch { /* synthetic pointers cannot be captured */ }
     pointers.set(event.pointerId, {x: event.clientX, y: event.clientY});
-    travelled = 0; downAt = performance.now(); view.idle = 0;
+    travelled = pointers.size === 1 ? 0 : Infinity; downAt = performance.now(); view.idle = 0;
     canvas.classList.add('is-dragging');
     if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
   });
@@ -1877,16 +2023,18 @@ function start() {
   function release(event) {
     if (!pointers.has(event.pointerId)) return;
     pointers.delete(event.pointerId); pinch = 0;
-    if (!pointers.size) canvas.classList.remove('is-dragging');
+    if (pointers.size) { travelled = Infinity; return; } // lifting one finger after a pinch is never a tap
+    canvas.classList.remove('is-dragging');
     if (event.type === 'pointerup' && travelled < 16 && performance.now() - downAt < 900) pick(event.clientX, event.clientY);
   }
   canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
-  canvas.addEventListener('wheel', event => { if (mode !== 'orbit') return; event.preventDefault(); view.radT = clamp(view.radT + event.deltaY * .012, 10.5, 17); view.idle = 0; }, {passive: false});
+  canvas.addEventListener('wheel', event => { if (mode !== 'orbit' || guide?.framing) return; event.preventDefault(); view.radT = clamp(view.radT + event.deltaY * .012, 10.5, 17); view.idle = 0; }, {passive: false});
   function pick(x, y) {
-    if (mode !== 'orbit') return;
+    if (mode !== 'orbit' || guide?.framing) return;
     const someone = castAt(x, y); if (someone) { hovered = null; meet(someone.id); return; }   // characters come first
     ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera);
-    const hit = raycaster.intersectObjects(proxies, false)[0];
+    const hit = raycaster.intersectObjects(proxies, false).find(({object}) =>
+      object.userData.kind !== 'cast' || cast.some(m => m.proxy === object && m.group.visible));
     if (!hit) return;
     const {kind, id} = hit.object.userData;
     if (kind === 'place') go(id); else if (kind === 'cast') meet(id); else if (kind === 'airship') openSns(); else if (kind === 'link') openLink(id); else if (kind === 'pyon') { if (pyon) meet('pyon'); } else if (kind === 'statue') { statueBounce = 1; sound.fx.pop(); burst(N.Statue.position.clone().add(V(0, 4, 0)), [0xff9bd0, 0xffffff], 40, 6, .8); }
@@ -1895,15 +2043,17 @@ function start() {
   /* ── entering the city ── */
   let introToken = 0;
   async function enter(withSound) {
-    if (mode !== 'gate') return;
+    if (mode !== 'gate' || body.classList.contains('no-3d')) return;
     mode = 'switch';
-    sound.set(withSound); sound.fx.enter();
+    if (!returning && choice === null) sound.set(withSound);
+    sound.fx.enter();
     try { sessionStorage.setItem('moonians.city', '1'); } catch { /* optional */ }
     gateEl.hidden = progressEl.hidden = true;
     $('#city-arrival').hidden = false;
     body.classList.add('is-arriving');
     // Give the status card a paint before the first city frame compiles its materials.
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (body.classList.contains('no-3d')) return;
     body.classList.remove('is-loading');
     const token = ++introToken;
     if (motionOff()) { fliersFor(0); finishIntro(); return; }
@@ -1965,14 +2115,14 @@ function start() {
 
   function ready() {
     loaded = true; mode = 'gate';
-    if (returning) { enter(false).then(() => { /* sound comes back on the first tap if it was on */ }); return; }
+    if (returning) { enter(false); return; }
     if (choice !== null) { enter(choice); return; }
     progressEl.hidden = true;
   }
 
   // Coming back with the browser's Back button: put the city back as it was.
   addEventListener('pageshow', event => {
-    if (!event.persisted || !loaded || body.matches('.is-loading, .is-arriving')) return;
+    if (!event.persisted || !loaded || body.matches('.is-loading, .is-arriving, .no-3d')) return;
     wipeEl.classList.remove('is-on'); body.classList.remove('is-travelling'); links.forEach(a => a.classList.remove('is-going')); snsLink.classList.remove('is-going'); traffic.forEach(t => { t.halt = false; });
     Object.assign(boost, {gear: 1, ring: 1, eq: 1, ear: 0, note: 1, ufo: 1, shutter: .86, screen: .72, beam: 0, bubbles: 0, crescent: 1});
     setShutters(boost.shutter); jobs.clear(); orbitPose(camPos, camLook); mode = 'orbit'; asking = null; enterEl.hidden = true; body.classList.remove('is-asking');
@@ -1980,6 +2130,7 @@ function start() {
   });
 
   modelLoader().load('assets/city/pastel-moon-city.glb?v=20261120-2', gltf => {
+    if (body.classList.contains('no-3d')) return;
     try { build(gltf); } catch (error) { console.error(error); fail(); return; }
     progress = progressView = 1;
   }, event => { progress = Math.min(.98, event.loaded / (event.total || 3501824)); }, () => fail());
@@ -1988,6 +2139,7 @@ function start() {
   function resize() {
     const w = innerWidth, h = innerHeight;
     renderer.setSize(w, h, false);
+    if (mirror.target) mirror.target.setSize(Math.max(256, Math.round(w * dpr / 2)), Math.max(256, Math.round(h * dpr / 2)));
     for (const cam of [camera, loadCam]) { cam.aspect = w / h; }
     camera.fov = w / h < .75 ? 64 : w / h < 1.2 ? 56 : 48;
     // On narrow screens the menu sits along the bottom, so lift the whole view to keep Pyonpy above it.
@@ -2002,8 +2154,10 @@ function start() {
   if (FX === 'on') setMirror(true);
   function tick() {
     frame = 0;
-    step(Math.min(clock.getDelta(), .05));
-    if (!document.hidden) frame = requestAnimationFrame(tick);
+    if (document.hidden || body.classList.contains('no-3d')) return;
+    try { step(Math.min(clock.getDelta(), .05)); }
+    catch (error) { console.error(error); fail(); return; }
+    if (!document.hidden && !body.classList.contains('no-3d')) frame = requestAnimationFrame(tick);
   }
   function step(dt) {
     time += dt;
@@ -2012,7 +2166,9 @@ function start() {
     if (body.classList.contains('is-loading')) {
       progressView = lerp(progressView, progress, 1 - Math.pow(.001, dt));
       const shown = Math.round(progressView * 100);
-      percentEl.textContent = shown; barEl.style.width = shown + '%';
+      if (percentEl.textContent !== String(shown)) {
+        percentEl.textContent = shown; barEl.style.width = shown + '%';
+      }
       drawProgress(progressView);
       if (progress >= 1 && mode === 'loading') ready();
       gate.rotation.y = Math.sin(time * .5) * .35; gate.position.y = Math.sin(time * 1.3) * .12;
@@ -2031,7 +2187,8 @@ function start() {
         body.classList.remove('is-arriving');
         // Start optional scenery after the base city has had a frame on screen.
         requestAnimationFrame(() => {
-          loadPyonpy(); loadLandmarks(); loadTraffic(); loadScreens(); loadCast(); loadPlants(); loadSigns();
+          mountGuide();
+          loadPyonpy(); loadLandmarks(); loadScreens(); loadTraffic(); loadCast(); loadPlants(); loadSigns();
         });
       }
       if (mode === 'orbit') {           // drop quality if this device struggles
@@ -2042,7 +2199,7 @@ function start() {
             if (mirror.on && average > .025) { setMirror(false); slow = 0; frames = 0; return; }
             if (!mirror.on && !mirror.tried && average < .0195 && !motionOff()) { mirror.tried = true; setMirror(true); }
           }
-          if (average > .027) { if (dpr > 1) { dpr = Math.max(1, dpr - .5); renderer.setPixelRatio(dpr); } else if (N.City_Lower && N.City_Lower.visible && average > .04) N.City_Lower.visible = false; }
+          if (average > .027) { if (dpr > 1) { dpr = Math.max(1, dpr - .5); renderer.setPixelRatio(dpr); resize(); } else if (N.City_Lower && N.City_Lower.visible && average > .04) N.City_Lower.visible = false; }
           slow = 0; frames = 0;
         }
       }
@@ -2060,10 +2217,28 @@ function start() {
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !frame) { clock.getDelta(); frame = requestAnimationFrame(tick); } });
 
+  // The scooter route crosses the line of sight of the stage camera.
+  // Keep traffic moving but omit foreground passers-by from this shot.
+  const foreground = new Set();
+  function clearStageView() {
+    const crosses = p => p.z > 1.8 && Math.abs(p.x)<4 && p.y<4;
+    const hide = obj => {
+      if (!obj?.visible) return;
+      foreground.add(obj); obj.visible=false;
+    };
+    for (const m of cast) if (crosses(m.group.position)) { hide(m.group); hide(m.shadow); }
+    for (const t of traffic) if (crosses(t.car.position)) { hide(t.car); hide(t.shadow); }
+  }
   function update(dt) {
+    if (foreground.size) {
+      foreground.forEach(o => { o.visible=true; }); foreground.clear();
+    }
     const still = motionOff();
     if (!still) uTime.value = time;
-    night = Math.abs(nightT - night) < .002 ? nightT : lerp(night, nightT, 1 - Math.pow(.02, dt));
+    const targetBand = nightT ? N.skylineNight : N.skylineDay;
+    if (night !== nightT && (targetBand?.material.map.image || targetBand?.material.map.userData.failed)) {
+      night = Math.abs(nightT - night) < .002 ? nightT : lerp(night, nightT, 1 - Math.pow(.02, dt));
+    }
     applyNight(night);
     sunTestTick();
     beams.forEach((m, i) => { m.material.opacity = (1 - night) * (.07 + .07 * (Math.sin(time * .35 + i * 1.7) * .5 + .5)); m.visible = night < .98; });
@@ -2080,12 +2255,12 @@ function start() {
         while (target - view.azT > Math.PI) target -= Math.PI * 2; while (target - view.azT < -Math.PI) target += Math.PI * 2;
         view.azT = target; view.tiltT = .34; view.idle = 0;
       }
-      if (view.idle > 1.8 && !still && !pointers.size) view.azT += dt * .045 * Math.min(1, (view.idle - 1.8) / 1.2);   // starts turning again soon after you let go, easing in
+      if (!guide?.framing && view.idle > 1.8 && !still && !pointers.size) view.azT += dt * .045 * Math.min(1, (view.idle - 1.8) / 1.2);   // starts turning again soon after you let go, easing in
       const k = 1 - Math.pow(.0015, dt);
       view.az = lerp(view.az, view.azT, k); view.tilt = lerp(view.tilt, view.tiltT, k); view.rad = lerp(view.rad, view.radT, k);
       orbitPose(camPos, camLook);
     }
-    camera.position.copy(camPos); camera.lookAt(camLook);
+    if (!guide?.pose()) { camera.position.copy(camPos); camera.lookAt(camLook); }
     sky.position.copy(camPos); stars.position.copy(camPos); stars.rotation.y = time * .004;
     sunDisc.position.copy(camPos).addScaledVector(sunDir, 760); moonDisc.position.copy(camPos).add(tmp2.set(260, 330, -620));
     if (N.screenFace) N.screenFace.material.color.setScalar(boost.screen * (.93 + .07 * Math.sin(time * 9) + (Math.sin(time * 2.3) > .97 ? -.2 : 0)));
@@ -2148,10 +2323,12 @@ function start() {
     if (mode === 'ask' && asking && asking.id === 'game') { const v = vantage(asking.place), k = 1 - Math.pow(.02, dt); camPos.lerp(v.pos, k); camLook.lerp(v.look, k); }   // the UFO keeps flying, so the camera keeps up with it
     for (const m of signs) m.material.opacity = (.45 + .5 * night) * (.86 + .14 * Math.sin(time * 3.1 + m.userData.phase)) * (Math.sin(time * .7 + m.userData.phase * 2.3) > .985 ? .35 : 1);   // steady glow with a rare flicker
     if (N.stageArt && !still) N.stageArt.rotation.z += dt * .25;
+    if (guide?.watching) clearStageView();
+    guide?.tick(dt, still);
     updateBursts(dt);
 
     // Labels and Pyonpy's speech bubble follow their spots on screen.
-    const showLabels = mode === 'orbit';
+    const showLabels = mode === 'orbit' && !guide?.framing;
     for (const place of Object.values(PLACES)) {
       if (!place.el || !place.node) continue;
       tmp.copy(place.id === 'game' ? N.UFO.position : place.node.position); tmp.y += place.labelY; tmp.project(camera);
@@ -2180,6 +2357,17 @@ function start() {
       tmp.set(0, 3.5, 0).project(camera);
       bubbleEl.style.transform = `translate(${((tmp.x + 1) / 2 * innerWidth + 14).toFixed(1)}px,${((1 - tmp.y) / 2 * innerHeight).toFixed(1)}px) translate(0,-100%)`;
     }
+  }
+  function mountGuide() {
+    import('./moon-guide.js?v=3').then(({mount}) => {
+      if (!body.classList.contains('no-3d')) guide = mount({
+        canvas, camera, camLook, scene, renderer, sound, moonDisc, stageLight, stageFill,
+        applyOffset, disarm, setSky, motionOff,
+        get sky() { return autoSky ? 'auto' : nightT ? 'night' : 'day'; },
+        get night() { return night; }, get mode() { return mode; },
+        sparkle: () => burst(V(0, 3.5, 0), PASTEL, 36, 4, .35)
+      });
+    }).catch(error => console.warn('Moon Post unavailable', error));
   }
   frame = requestAnimationFrame(tick);
 }

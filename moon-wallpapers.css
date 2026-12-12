@@ -1,0 +1,16 @@
+/* Shared reward for the city and roadmap passports */
+.moon-walls{display:grid;grid-template-columns:minmax(0,1fr) minmax(155px,1fr);gap:12px;align-items:center;padding:10px;border-radius:19px;background:linear-gradient(135deg,#ece5ff,#e2f8ff);border:1px solid #fff;color:#493577}
+.fx-dialog .moon-walls{margin-top:14px}
+.moon-walls img{display:block;width:100%;height:auto;border-radius:12px}
+.moon-walls strong{display:block;text-align:center;font-size:13px;line-height:1.4;margin-top:7px}
+.moon-walls>div:last-child{display:grid;gap:5px}
+dialog .moon-walls a{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:42px;padding:6px 9px;border-radius:12px;text-decoration:none;background:#fff;box-shadow:0 2px 7px #61439115;color:#493577;font-size:12px;line-height:1.4;font-weight:800}
+.moon-walls a span:first-child{font-size:12px;font-weight:800}
+.moon-walls a span+span{margin-left:auto;font:600 10px/1.2 system-ui,sans-serif;color:#6a6088}
+dialog .moon-walls a svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.moon-walls a:hover,.moon-walls a:focus-visible{outline:2px solid #9974d8;outline-offset:0}
+@media(max-width:380px){
+  .moon-walls{gap:6px;padding:7px;grid-template-columns:minmax(0,1fr) 145px}
+  dialog .moon-walls a{padding-inline:6px}
+  .moon-walls strong{font-size:11px}
+}
