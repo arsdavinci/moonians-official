@@ -28,7 +28,7 @@ const phone = matchMedia('(pointer: coarse) and (max-width: 1024px)').matches;
 // Keep the exact meshes and animation tracks. Phones use smaller texture atlases.
 // Limit concurrent decoding so optional scenery cannot monopolise the main thread.
 const modelQueue = [];
-let loadingModels = 0;
+let loadingModels = 0, nextDetail = 0;
 function loadDetail(url, onLoad, onError) {
   modelQueue.push(async () => {
     const mobile = phone && !url.includes('/plants/') && !url.includes('/zombie.glb');
@@ -46,7 +46,12 @@ function loadDetail(url, onLoad, onError) {
 }
 function pumpModels() {
   if (body.classList.contains('no-3d')) { modelQueue.length = 0; return; }
-  while (modelQueue.length && loadingModels < (phone ? 3 : 6)) {
+  // Pace mobile decodes even on fast connections and warm cache hits.
+  while (modelQueue.length && loadingModels < (phone ? 2 : 6)) {
+    if (phone) {
+      if (document.hidden || performance.now() < nextDetail) return;
+      nextDetail = performance.now() + 100;
+    }
     loadingModels++;
     modelQueue.shift()().finally(() => { loadingModels--; pumpModels(); });
   }
@@ -169,7 +174,7 @@ function fail() {
 
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: new URL(location.href).searchParams.has('quiet-test')});   // the test hook can save pictures of the canvas
+  renderer = new THREE.WebGLRenderer({canvas, antialias: !phone, powerPreference: 'high-performance', preserveDrawingBuffer: new URL(location.href).searchParams.has('quiet-test')});   // the test hook can save pictures of the canvas
 } catch { renderer = null; }
 
 if (!renderer) fail();
@@ -179,7 +184,7 @@ else {
 }
 
 function start() {
-  let dpr = Math.min(devicePixelRatio || 1, phone ? 1.5 : 2);
+  let dpr = Math.min(devicePixelRatio || 1, phone ? 1 : 2);
   renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
@@ -297,7 +302,7 @@ function start() {
       const dome = makeSky(colors), enclosure = new THREE.Scene();
       enclosure.add(dome);
       const generator = new THREE.PMREMGenerator(renderer);
-      environments.set(colors, generator.fromScene(enclosure, .03).texture);
+      environments.set(colors, generator.fromScene(enclosure, .03, .1, 100, {size: phone ? 64 : 256}).texture);
       generator.dispose(); dome.geometry.dispose(); dome.material.dispose();
     }
     return environments.get(colors);
@@ -823,7 +828,7 @@ function start() {
     skinCity();
     // The lower level lies in mist: layers of haze thicken with depth, so nothing below is cut off sharply,
     // and only the lights of the town underneath shine up through it.
-    N.mistLayers = [-4, -9, -15, -22, -30, -40, -52].map((y, i) => { const m = new THREE.Mesh(new THREE.CircleGeometry(460, 48), new THREE.MeshBasicMaterial({color: 0xece4ff, transparent: true, opacity: .2 + i * .02, depthWrite: false, fog: false}));
+    N.mistLayers = (phone ? [-4, -22] : [-4, -9, -15, -22, -30, -40, -52]).map((y, i) => { const m = new THREE.Mesh(new THREE.CircleGeometry(460, 48), new THREE.MeshBasicMaterial({color: 0xece4ff, transparent: true, opacity: phone ? .64 : .2 + i * .02, depthWrite: false, fog: false}));
       m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 3; scene.add(m); return m; });
     const glowing = new Map();
     for (const part of [N.City_Lower]) if (part) part.traverse(o => {
@@ -1148,7 +1153,13 @@ function start() {
   };
   const landmarkModels = {};
   function loadLandmarks() {
-    for (const [id, spec] of Object.entries(MODELS)) {
+    // Make the tower and UFO available first for the opening shot.
+    const entries = Object.entries(MODELS);
+    if (phone) {
+      const priority = id => id === 'roadmap' ? 0 : id === 'game' ? 1 : 2;
+      entries.sort(([a], [b]) => priority(a) - priority(b));
+    }
+    for (const [id, spec] of entries) {
       // Keep the original building visible until the detailed one is ready.
       let tries = 0;
       const giveUp = () => {             // a failed download is tried again; only after three failures does the simple stand-in come back
@@ -1170,7 +1181,7 @@ function start() {
           // The display is tilted and domed, so the picture is laid on it: the surface is measured at a grid of points
           // and both the black backing and the face follow that shape.
           model.updateMatrixWorld(true);
-          const CY = .4325, R = .104, G = 8, ray = new THREE.Raycaster(), grid = [];
+          const CY = .4325, R = .104, G = phone ? 4 : 8, ray = new THREE.Raycaster(), grid = [];
           const depth = (x, y) => { const from = model.localToWorld(V(x, CY + y, 1)), to = model.localToWorld(V(x, CY + y, 0)); ray.set(from, to.sub(from).normalize()); const hit = ray.intersectObject(model, true)[0]; return hit ? model.worldToLocal(hit.point.clone()).z : null; };
           for (let iy = 0; iy <= G; iy++) for (let ix = 0; ix <= G; ix++) {
             let x = (ix / G * 2 - 1) * R, y = (iy / G * 2 - 1) * R; const r = Math.hypot(x, y); if (r > R) { x *= R / r; y *= R / r; }   // outside the glass: use its edge
@@ -1283,7 +1294,7 @@ function start() {
   function updateScreenPlayback() {
     const now = performance.now();
     if (document.hidden || now < nextScreenCheck) return;
-    nextScreenCheck = now + 240;
+    nextScreenCheck = now + (phone ? 400 : 240);
     camera.updateMatrixWorld();
     screenProjection.copy(camera.projectionMatrix);
     screenProjection.elements[0] *= .88; screenProjection.elements[5] *= .88; // warm up clips just outside the frame
@@ -1293,6 +1304,7 @@ function start() {
     const players = [...Object.values(snsPlayers), ...videos.filter(player => player !== featured)];
     if (featured) players.unshift(featured);
     for (const player of players) {
+      if (phone && mode === 'intro' && player !== snsPlayers.ship && arrivalTime < 3.5) continue;
       if (player.planes.some(nearView)) {
         if (player.active || started) continue;
         player.active = true;
@@ -1814,7 +1826,8 @@ function start() {
   function loadPlants() {
     const spots = Object.entries(N).filter(([name]) => /^P[bt]\d+$/.test(name)).map(([name, node]) => ({tree: name[1] === 't', p: node.getWorldPosition(V(0, 0, 0)), s: node.scale.x || 1}));
     for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 + .2; if (Math.abs(Math.cos(a) * 75) < 10 && Math.sin(a) > 0) continue; spots.push({tree: true, far: true, p: V(Math.cos(a) * 75, .05, Math.sin(a) * 75), s: 1.3}); }   // a ring of picture trees on the outer bridge
-    const near = spots.filter(o => !o.far && Math.hypot(o.p.x, o.p.z) < 34), far = spots.filter(o => !near.includes(o));
+    // On phones the plantings outside the plaza use the matching painted sprites.
+    const near = spots.filter(o => !o.far && Math.hypot(o.p.x, o.p.z) < (phone ? 18 : 34)), far = spots.filter(o => !near.includes(o));
     const KINDS = {bush: [['bush-pink', 1.5], ['bush-yellow', 1.5]], tree: [['tree-tall', 6], ['tree-fruit', 5]]};
     const dummy = new THREE.Object3D();
     for (const group of ['bush', 'tree']) {
@@ -1928,11 +1941,14 @@ function start() {
     ['airship', 'sky', -3.5, 106]
   ];
   const traffic = []; let lineup = false;
-  function loadTraffic() {
+  function loadTraffic(group = 'all') {
     for (const [id, spec] of Object.entries(CARS).sort(([a], [b]) => Number(b === 'airship') - Number(a === 'airship'))) {
+      if (group !== 'all' && (id === 'airship') !== (group === 'ship')) continue;
+      const routes = FLEET.filter(([model, route]) => model === id && !(phone && route.startsWith('low')));
+      if (!routes.length) continue;
       loadDetail(`assets/city/cars/${id}.glb?v=20261120-1`, gltf => {
         gltf.scene.traverse(node => { if (node.isMesh) (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => { m.envMapIntensity = .5; m.roughness = .45; m.metalness = 0; if (id !== 'airship') nightLights(m); else shipLights(m); if (id === 'roadster') glassy(m); if (id === 'airship') node.renderOrder = -.5; }); });
-        FLEET.filter(f => f[0] === id).forEach(([, route, speed, start], i) => {
+        routes.forEach(([, route, speed, start], i) => {
           const body = gltf.scene.clone(); body.scale.setScalar(spec.height); body.rotation.y = spec.yaw;
           const car = new THREE.Group(); car.add(body); scene.add(car);
           if (id === 'airship') {       // the video sits flat inside the monitor's rim (measured on the model), with a raised frame round it
@@ -2053,12 +2069,19 @@ function start() {
     body.classList.add('is-arriving');
     // Give the status card a paint before the first city frame compiles its materials.
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (warmup) await Promise.race([warmup, wait(.8)]);
     if (body.classList.contains('no-3d')) return;
     body.classList.remove('is-loading');
     const token = ++introToken;
     if (motionOff()) { fliersFor(0); finishIntro(); return; }
     mode = 'intro'; fliersFor(WELCOME_AT);
     camPos.set(46, 105, 205); camLook.set(0, 12, 0);
+    // Let the first GPU upload finish behind the arrival card before the
+    // camera starts moving. A tap during this frame can still skip the intro.
+    if (phone) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      if (token !== introToken || mode !== 'intro' || body.classList.contains('no-3d')) return;
+    }
     sound.fx.whoosh(3);
     await fly(V(1.2, 2.7, 47), V(-1, 12, 0), 3.4, 0);
     if (token !== introToken || mode !== 'intro') return;
@@ -2129,11 +2152,21 @@ function start() {
     profileEl.hidden = true; shiftT = 0; body.classList.remove('is-meeting'); if (meeting) { meeting.stopped = false; meeting = null; }
   });
 
-  modelLoader().load('assets/city/pastel-moon-city.glb?v=20261120-2', gltf => {
-    if (body.classList.contains('no-3d')) return;
-    try { build(gltf); } catch (error) { console.error(error); fail(); return; }
-    progress = progressView = 1;
-  }, event => { progress = Math.min(.98, event.loaded / (event.total || 3501824)); }, () => fail());
+  function loadCity(mobile) {
+    const url = mobile ? 'assets/mobile/city/pastel-moon-city.glb?v=20261213-1' : 'assets/city/pastel-moon-city.glb?v=20261120-2';
+    modelLoader().load(url, gltf => {
+      if (body.classList.contains('no-3d')) return;
+      try { build(gltf); } catch (error) { console.error(error); fail(); return; }
+      // Prepare shaders while the sound prompt is up. No extra render loop.
+      if (phone && renderer.extensions.has('KHR_parallel_shader_compile')) {
+        warmup = renderer.compileAsync(scene, camera).catch(() => { /* normal render compiles on demand */ });
+      }
+      progress = progressView = 1;
+    }, event => { progress = Math.min(.98, event.loaded / (event.total || (mobile ? 1958956 : 3501824))); },
+    () => mobile ? loadCity(false) : fail());
+  }
+  let warmup;
+  loadCity(phone);
 
   /* ── frame loop ── */
   function resize() {
@@ -2149,6 +2182,7 @@ function start() {
   addEventListener('resize', resize); resize();
 
   const clock = new THREE.Clock();
+  let mobileUpscaled = false;
   let time = 0, slow = 0, frames = 0, frame = 0;
   const FX = new URL(location.href).searchParams.get('fx') || 'auto';     // ?fx=on / ?fx=off force the mirror; otherwise the device decides
   if (FX === 'on') setMirror(true);
@@ -2159,6 +2193,14 @@ function start() {
     catch (error) { console.error(error); fail(); return; }
     if (!document.hidden && !body.classList.contains('no-3d')) frame = requestAnimationFrame(tick);
   }
+  // Stagger secondary work as the camera approaches the plaza. On a skip
+  // or reduced motion, drain one batch per frame instead of losing it.
+  let arrivalTime = 0;
+  const scenery = phone ? [
+    [0, () => { loadTraffic('ship'); loadPyonpy(); loadLandmarks(); }],
+    [.9, loadScreens], [1.6, loadPlants], [2.2, () => loadTraffic('street')],
+    [2.8, loadCast], [3.6, loadSigns]
+  ] : [];
   function step(dt) {
     time += dt;
     for (const job of [...jobs]) job(dt);
@@ -2180,6 +2222,11 @@ function start() {
       warpGeo.attributes.position.needsUpdate = true;
       renderer.render(loadScene, loadCam);
     } else {
+      if (phone && !body.classList.contains('is-arriving')) {
+        arrivalTime += dt;
+        if (scenery.length && (mode !== 'intro' || arrivalTime >= scenery[0][0])) scenery.shift()[1]();
+        if (modelQueue.length) pumpModels();
+      }
       update(dt);
       drawMirror();
       renderer.render(scene, camera);
@@ -2188,14 +2235,21 @@ function start() {
         // Start optional scenery after the base city has had a frame on screen.
         requestAnimationFrame(() => {
           mountGuide();
-          loadPyonpy(); loadLandmarks(); loadScreens(); loadTraffic(); loadCast(); loadPlants(); loadSigns();
+          if (!phone) {
+            loadPyonpy(); loadLandmarks(); loadScreens(); loadTraffic(); loadCast(); loadPlants(); loadSigns();
+          }
         });
       }
       if (mode === 'orbit') {           // drop quality if this device struggles
         slow += dt; frames++;
         if (frames === 90) {
           const average = slow / frames;
-          if (FX === 'auto') {            // the mirror is tried once, where frames are coming easily, and dropped for good if they stop
+          if (phone && dpr === 1 && average < .020 && !mobileUpscaled && devicePixelRatio > 1) {
+            mobileUpscaled = true;
+            dpr = Math.min(devicePixelRatio, 1.5);
+            renderer.setPixelRatio(dpr); resize();
+          }
+          if (!phone && FX === 'auto') {            // the mirror is tried once, where frames are coming easily, and dropped for good if they stop
             if (mirror.on && average > .025) { setMirror(false); slow = 0; frames = 0; return; }
             if (!mirror.on && !mirror.tried && average < .0195 && !motionOff()) { mirror.tried = true; setMirror(true); }
           }
