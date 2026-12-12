@@ -164,7 +164,7 @@
     '今日も、':'Today, too,', '地球と交信中。':'we’re talking to Earth.', 'ホログラムの向こうに、きみの街。':'Beyond the holograms is your city.', '笑いの電波を、月から地球へ。':'Sending laughs from the Moon to Earth.',
     'さあ、':'Now,', '月の内側へ。':'into the inner Moon.', 'この先に、二人が暮らす街がある。':'Just ahead is the city where they live.', 'そのままスクロールして、進んでな。':'Keep scrolling and come on in.',
     '月面のコックピットに座るらんぴょんと、ひざの上のぴょんぴー。まわりにホログラムの画面が浮かんでいる':'Ranpyon seated in the lunar cockpit with Pyonpy on his lap, surrounded by floating holographic screens.',
-    '3Dモデルを読み込めなかったみたい。ページを開き直してみてね。':'The 3D model didn’t load. Try opening the page again.',
+    '3Dをもう一度読み込む':'Retry 3D',
     '3Dのぴょんぴー。ドラッグで回転できます':'Pyonpy in 3D. Drag to rotate.', '3Dモデルを読み込み中…':'Loading the 3D model…',
     'ぴょんぴー先輩を、':'Take Pyonpy', 'ぐるっと一周。':'for a full spin.', 'ドラッグでくるくる回して、':'Drag to spin him around,', 'ボタンで動かしてみてな。':'and use the buttons to make him move.',
     'ぴょんぴーの動き':'Pyonpy’s moves', 'おしゃべり':'Talk', 'やったー！':'Cheer!', 'ジャンプ':'Jump', 'あるく':'Walk', 'はしる':'Run', 'ツッコミ':'Punchline',

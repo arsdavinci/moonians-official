@@ -13,8 +13,10 @@ body.city-page{margin:0;overflow:hidden;color:var(--city-ink);font-family:var(--
   background:linear-gradient(#7fa8f6,#c9d7ff 55%,#f6dff3);-webkit-tap-highlight-color:transparent;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 #city-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:0}
 #city-canvas.is-dragging{cursor:grabbing}
-body.no-3d{background:#cbbcf6 url("assets/moon-city.png") center/cover no-repeat}
-body.no-3d #city-canvas{display:none}
+body.no-3d{background:#cbbcf6 url("assets/moon-city.webp") center/cover no-repeat}
+body.no-3d .city-loader,body.no-3d .city-name,body.no-3d #city-canvas,body.no-3d .city-labels,body.no-3d .city-bubble,body.no-3d .city-sound,body.no-3d .city-night-toggle{display:none}
+body.no-3d .city-tools-toggle{display:none}
+body.no-3d .city-tools .language-switch{display:flex}
 
 /* ---- top bar */
 .city-top{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
@@ -75,7 +77,7 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--city-mint-deep);out
 .city-hint,.city-error{align-self:flex-start;margin:0;padding:6px 14px;border-radius:999px;font-size:.78rem;color:var(--city-ink-soft);transition:opacity .6s}
 .city-hint{opacity:0}
 body.is-exploring .city-hint.is-on{opacity:1}
-.city-error{color:var(--city-pink-deep);border-radius:14px}
+.city-error{order:-1;color:var(--city-pink-deep);border-radius:14px}
 
 /* ---- SNS buttons */
 .city-sns{display:flex;flex-wrap:wrap;gap:6px;animation:city-pop .35s cubic-bezier(.2,1.4,.4,1) both}
@@ -136,6 +138,10 @@ body.is-asking .city-menu,body.is-asking .city-sns,body.is-asking .city-hint{opa
 .city-loader{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px var(--pad-r) calc(24px + env(safe-area-inset-bottom,0px)) var(--pad-x);
   color:#fff;transition:opacity .9s,visibility .9s;pointer-events:none}
 .city-loader>*{pointer-events:auto}
+@media(max-height:600px){
+  .city-loader{overflow-y:auto;align-content:safe center;row-gap:16px}
+  .city-loader:has(.city-gate:not([hidden])) .city-progress{display:none}
+}
 body.is-arriving .city-loader{background:radial-gradient(ellipse at center,#d9cbf8,#a3a5e6);pointer-events:auto}
 body.is-arriving .city-arrival{animation:none}
 body:not(.is-loading):not(.is-arriving) .city-loader{opacity:0;visibility:hidden}
@@ -265,3 +271,28 @@ body.is-meeting .city-menu a,body.is-asking .city-menu a,body.is-meeting .city-s
 .city-menu a.is-armed::after{content:attr(data-again);position:absolute;right:8px;left:auto;top:-13px;width:auto;height:auto;transform:none;opacity:1;padding:4px 14px 5px;border-radius:999px;
   background:linear-gradient(90deg,#ff5fb0,#a57bff 55%,#39c9e8);border:2px solid #fff;color:#fff;font:900 .74rem/1 var(--city-round);letter-spacing:.04em;white-space:nowrap;text-shadow:0 1px 2px rgba(60,30,120,.55);
   box-shadow:0 5px 14px rgba(98,74,190,.45);pointer-events:none;z-index:3}
+
+/* Short landscape screens and long translations still need reachable actions. */
+.city-profile,.city-enter{max-height:calc(100dvh - 44px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain}
+.city-profile-kicker,.city-enter h2{overflow-wrap:anywhere}
+@media(max-height:520px){
+  .city-loader{padding-block:10px;pointer-events:auto}
+  .city-gate{padding:14px 18px}
+  .city-gate-volume{margin:10px 0;padding:9px 12px}
+  .city-gate-actions{flex-direction:row}
+  .city-gate-actions .city-button{flex:1;padding-inline:8px}
+  .city-profile{padding:14px 16px}
+  .city-profile-head{gap:12px;margin-bottom:8px}
+  .city-profile-photo{width:72px;height:72px}
+  .city-profile h2{font-size:1.35rem;margin:4px 0}
+  .city-profile-text{font-size:.82rem;line-height:1.55}
+  .city-profile-actions{flex-direction:row;flex-wrap:wrap;margin-top:10px}
+  .city-profile .city-button{padding:6px 10px;font-size:.86rem}
+  .city-profile-actions .city-button{flex:1 1 120px}
+  .city-enter{padding:16px 20px}
+  .city-enter h2{font-size:1.75rem}
+  .city-enter .city-button{min-height:48px;font-size:1rem}
+  .city-menu ol{max-height:calc(100dvh - 78px);overflow-y:auto;margin:-21px -8px -8px;padding:21px 8px 8px;max-width:calc(100% + 16px)}
+  body.no-3d .city-menu ol{max-height:calc(100dvh - 142px)}
+  .city-menu a{min-height:42px}
+}
