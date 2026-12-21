@@ -4,17 +4,49 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#cdbdf7">
-  <title>ムーニアンズ｜月の内側へ、ようこそ。</title>
-  <meta name="description" content="パステルムーンシティ。ムーニアンズが暮らす月の内側の街を3Dで見回して、行きたい場所をえらべます。">
+  <title>ムーニアンズ 公式サイト｜らんぴょんとぴょんぴー</title>
+  <meta name="description" content="月からやってきた、らんぴょんとぴょんぴーのムーニアンズ（Moonians）公式サイト。3Dの街を歩いて、アニメやゲーム、音楽、ライブ・出演情報、公式SNSを楽しめます。">
+  <meta property="og:site_name" content="ムーニアンズ">
+  <meta property="og:url" content="https://moonians-official.com/">
+  <meta property="og:locale" content="ja_JP">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="ムーニアンズ｜月の内側へ、ようこそ。">
-  <meta property="og:description" content="かわいい未来で、きみを待ってる。ムーニアンズの街へようこそ。">
+  <meta property="og:title" content="ムーニアンズ 公式サイト｜らんぴょんとぴょんぴー">
+  <meta property="og:description" content="月からやってきた、らんぴょんとぴょんぴーのムーニアンズ（Moonians）公式サイト。3Dの街を歩いて、アニメやゲーム、音楽、ライブ・出演情報、公式SNSを楽しめます。">
   <meta property="og:image" content="https://moonians-official.com/assets/moon-city.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://moonians-official.com/">
   <link rel="icon" href="assets/favicon.png?v=1" type="image/png" sizes="256x256">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=4">
   <meta name="apple-mobile-web-app-title" content="ムーニアンズ">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://moonians-official.com/#website",
+        "url": "https://moonians-official.com/",
+        "name": "ムーニアンズ",
+        "alternateName": ["Moonians", "ムーニアンズ 公式サイト"],
+        "inLanguage": "ja",
+        "publisher": {"@id": "https://moonians-official.com/#moonians"}
+      },
+      {
+        "@type": "PerformingGroup",
+        "@id": "https://moonians-official.com/#moonians",
+        "name": "ムーニアンズ",
+        "alternateName": "Moonians",
+        "description": "月からやってきた、らんぴょんとぴょんぴーの二人組。",
+        "url": "https://moonians-official.com/",
+        "logo": "https://moonians-official.com/assets/logo.png",
+        "sameAs": [
+          "https://youtube.com/@moonians",
+          "https://www.tiktok.com/@moonians0422"
+        ]
+      }
+    ]
+  }
+  </script>
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
   <script>
     if (location.protocol !== 'file:') {
@@ -37,7 +69,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=M+PLUS+Rounded+1c:wght@700;800;900&family=Unbounded:wght@700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="city.css?v=20261212-1">
-  <script src="language.js?v=20261125-1"></script>
+  <script src="language.js?v=20261221-1"></script>
   <link rel="stylesheet" href="moon-wallpapers.css?v=1">
   <script src="moon-pass.js?v=2" defer></script>
   <link rel="stylesheet" href="moon-guide.css?v=2">
@@ -71,7 +103,7 @@
 
   <main id="main" class="city-main">
     <div class="city-heading">
-      <p class="city-kicker" translate="no">PASTEL MOON CITY</p>
+      <p class="city-kicker">ムーニアンズ 公式サイト</p>
       <h1><span>月の内側へ、</span><span>ようこそ。</span></h1>
     </div>
 
@@ -93,7 +125,7 @@
     <nav class="city-sns" id="city-sns" hidden style="display:none"></nav>
 
     <p class="city-hint" id="city-hint" hidden></p>
-    <p class="city-error" id="city-error" hidden>街の3Dを表示できませんでした。下のメニューから行き先をえらべます。</p>
+    <p class="city-error" id="city-error" data-nosnippet hidden>街の3Dを表示できませんでした。下のメニューから行き先をえらべます。</p>
   </main>
 
   <div class="city-labels" id="city-labels"></div>
@@ -127,13 +159,13 @@
   </div>
 
   <div class="city-loader" id="city-loader">
-    <section class="city-gate" id="local-preview" hidden>
+    <section class="city-gate" id="local-preview" data-nosnippet hidden>
       <h2>手元の3Dプレビュー</h2>
       <p>プレビューが開かないときは、このフォルダで次のコマンドを実行してから、下のリンクを開いてください。</p>
       <p><code>python -m http.server 8790 --bind 127.0.0.1</code></p>
       <a id="local-preview-link" href="http://127.0.0.1:8790/">街のプレビューを開く</a>
     </section>
-    <div class="city-progress" id="city-progress">
+    <div class="city-progress" id="city-progress" data-nosnippet>
       <p class="city-progress-title" translate="no">MOON GATE <i>//</i> DOCKING</p>
       <p class="city-progress-num" translate="no"><span id="city-percent">0</span><small>%</small></p>
       <div class="city-progress-bar" aria-hidden="true"><i id="city-bar"></i></div>
@@ -145,8 +177,9 @@
       <p>街を映す準備をしているよ。ちょっと待ってね。</p>
     </section>
     <form class="city-gate" id="city-gate" hidden>
-      <p class="city-gate-kicker" translate="no">SOUND CHECK</p>
+      <p class="city-gate-kicker">ムーニアンズ 公式サイト</p>
       <h2>この街には、音があります。</h2>
+      <p>らんぴょんとぴょんぴーの街へようこそ。</p>
       <p>音楽と効果音を流してもいいですか？ 音量はあとからでも変えられます。</p>
       <label class="city-gate-volume"><span>音量</span><input id="gate-volume" type="range" min="0" max="100" value="30"><output id="gate-volume-out" translate="no">30</output></label>
       <div class="city-gate-actions">
