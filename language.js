@@ -1105,14 +1105,14 @@
     const base = tag.split('-')[0];
     return Object.keys(LANGUAGES).find(code => code === base) || null;
   }
-  function resolveLanguage(saved, languages, requested) {
-    const list = (languages || []).filter(Boolean);
-    // A reader whose language we do not have gets English rather than Japanese.
-    return matchLanguage(requested) || matchLanguage(saved) || list.map(matchLanguage).find(Boolean) || (list.length ? 'en' : 'ja');
+  // Keep the canonical URL Japanese regardless of browser locale. An explicit
+  // link or a reader's saved choice still takes precedence.
+  function resolveLanguage(saved, _languages, requested) {
+    return matchLanguage(requested) || matchLanguage(saved) || 'ja';
   }
   let saved;
   try { saved = localStorage.getItem('moonians.language'); } catch { /* Private browsing still works. */ }
-  let language = resolveLanguage(saved, navigator.languages || [navigator.language], new URL(location.href).searchParams.get('lang'));
+  let language = resolveLanguage(saved, null, new URL(location.href).searchParams.get('lang'));
   document.documentElement.lang = language;
   const originals = new WeakMap();
   const attributes = new WeakMap();
@@ -1205,7 +1205,8 @@
     document.querySelectorAll('[data-language-switch] select').forEach(select => { select.value = language; });
     document.querySelectorAll('[data-language-link]').forEach(link => {
       const url = new URL(link.href);
-      url.searchParams.set('lang', language);
+      if (language === 'ja' && !location.search.includes('lang=')) url.searchParams.delete('lang');
+      else url.searchParams.set('lang', language);
       link.href = url.href;
     });
   }
