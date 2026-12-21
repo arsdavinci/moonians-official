@@ -1,6 +1,10 @@
 'use strict';
 (() => {
   const copy = {
+    "ムーニアンズ 公式サイト｜らんぴょんとぴょんぴー":"Moonians Official Site (ムーニアンズ) | Ranpyon and Pyonpy",
+    "ムーニアンズ 公式サイト":"Moonians Official Site",
+    "らんぴょんとぴょんぴーの街へようこそ。":"Welcome to the lunar city where Ranpyon and Pyonpy live.",
+    "月からやってきた、らんぴょんとぴょんぴーのムーニアンズ（Moonians）公式サイト。3Dの街を歩いて、アニメやゲーム、音楽、ライブ・出演情報、公式SNSを楽しめます。":"The official site of Moonians, Ranpyon and Pyonpy. Explore their 3D city on the Moon for animation, games, music, live appearances and social channels.",
     'ムーニアンズ｜月の内側へ、ようこそ。':'Moonians | Welcome to the inner Moon.',
     'ムーニアンズ ロードマップ｜月の内側のあるきかた':'Moonians Roadmap | A guide to the inner Moon', '街のホーム':'City home',
     'パステルムーンシティ。ムーニアンズが暮らす月の内側の街を3Dで見回して、行きたい場所をえらべます。':'Pastel Moon City. Look around the Moonians’ city inside the Moon in 3D and choose where to go.',
@@ -1092,7 +1096,7 @@
   /* Japanese is the page itself; English lives above; every other language is a small file in lang/
      that is fetched only by the people who read that language. */
   const LANGUAGES = {ja:'日本語', en:'English', 'zh-Hans':'简体中文', 'zh-Hant':'繁體中文', ko:'한국어', es:'Español', fr:'Français', th:'ไทย'};
-  const PACK_VERSION = '20261212-ep1';
+  const PACK_VERSION = '20261221-1';
   const packs = {en:copy};
   function matchLanguage(value) {
     if (!value) return null;
