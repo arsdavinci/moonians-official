@@ -1115,29 +1115,44 @@ function start() {
   function scheduleChristmas(model) {
     const from = Date.parse('2026-12-24T00:00:00+09:00');
     const until = Date.parse('2026-12-31T00:00:00+09:00');
-    let timer, active = false;
+    const dayLength = 86400000;
+    let timer, day = 0;
     function refresh() {
       clearTimeout(timer);
       const now = Date.now();
+      const today = now >= from && now < until ? Math.floor((now - from) / dayLength) + 1 : 0;
       if (now < until) {
-        const next = now < from ? from : until;
+        const next = from + today * dayLength;
         timer = setTimeout(refresh, Math.min(next - now, 2147483647));
       }
-      const show = now >= from && now < until;
-      if (active === show) return;
-      active = show;
-      if (!active) {
+      if (day === today) return;
+      day = today;
+      if (!day) {
         christmas?.dispose();
         christmas = null;
         stageLight.position.set(0, 1.1, 0);
         if (meeting === pyonMember) profilePortrait(meeting);
         return;
       }
-      import('./christmas.js?v=20261224-1')
-        .then(({decorate}) => decorate({scene, model, loader: modelLoader(), phone, visit: () => meet('pyon')}))
+      if (christmas) { christmas.setDay(day); return; }
+      import('./christmas.js?v=20261224-2')
+        .then(({decorate}) => decorate({
+          scene, model, loader: modelLoader(), phone, camera, cast, traffic, moonDisc,
+          get screen() { return N.bigScreen; }, get night() { return night; },
+          get exploring() { return mode === 'orbit' && !guide?.framing; },
+          visit: () => meet('pyon'), photo: () => guide?.photo(), motionOff,
+          nightView: () => setSky('night',false),
+          turn(angle, tilt = 0) {
+            const delta = angle - view.az;
+            view.azT = view.az + Math.atan2(Math.sin(delta), Math.cos(delta));
+            view.tiltT = tilt; view.idle = -6;
+            if (motionOff()) { view.az = view.azT; view.tilt = tilt; }
+          }
+        }))
         .then(event => {
-          if (!active) { event.dispose(); return; }
+          if (!day) { event.dispose(); return; }
           christmas = event;
+          event.setDay(day);
           // Light his face from above the audience, clear of the hat brim.
           stageLight.position.set(1.7, 3.7, 5.8);
           if (meeting === pyonMember) profilePortrait(meeting);
@@ -2365,9 +2380,9 @@ function start() {
       orbitPose(camPos, camLook);
     }
     if (!guide?.pose()) { camera.position.copy(camPos); camera.lookAt(camLook); }
-    christmas?.update(still ? 0 : dt, camera);
     sky.position.copy(camPos); stars.position.copy(camPos); stars.rotation.y = time * .004;
     sunDisc.position.copy(camPos).addScaledVector(sunDir, 760); moonDisc.position.copy(camPos).add(tmp2.set(260, 330, -620));
+    christmas?.update(still ? 0 : dt, camera);
     if (N.screenFace) N.screenFace.material.color.setScalar(boost.screen * (.93 + .07 * Math.sin(time * 9) + (Math.sin(time * 2.3) > .97 ? -.2 : 0)));
 
     if (N.UFO) {
@@ -2464,10 +2479,10 @@ function start() {
     }
   }
   function mountGuide() {
-    import('./moon-guide.js?v=3').then(({mount}) => {
+    import('./moon-guide.js?v=4').then(({mount}) => {
       if (!body.classList.contains('no-3d')) guide = mount({
         canvas, camera, camLook, scene, renderer, sound, moonDisc, stageLight, stageFill,
-        applyOffset, disarm, setSky, motionOff,
+        applyOffset, disarm, setSky, motionOff, get christmas() { return christmas; },
         get sky() { return autoSky ? 'auto' : nightT ? 'night' : 'day'; },
         get night() { return night; }, get mode() { return mode; },
         sparkle: () => burst(V(0, 3.5, 0), PASTEL, 36, 4, .35)

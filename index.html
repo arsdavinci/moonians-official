@@ -59,7 +59,7 @@
         : 'assets/city/pastel-moon-city.glb?v=20261120-2';
       document.head.append(model);
       // Start the module graph while the HTML and styles are still loading.
-      for (const href of ['./city.js?v=20261224-1', './vendor/three/three.module.min.js', './vendor/three/three.core.min.js', './vendor/three/GLTFLoader.js']) {
+      for (const href of ['./city.js?v=20261224-2', './vendor/three/three.module.min.js', './vendor/three/three.core.min.js', './vendor/three/GLTFLoader.js']) {
         const link = document.createElement('link');
         link.rel = 'modulepreload'; link.href = href; document.head.append(link);
       }
@@ -68,14 +68,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=M+PLUS+Rounded+1c:wght@700;800;900&family=Unbounded:wght@700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="city.css?v=20261224-1">
+  <link rel="stylesheet" href="city.css?v=20261224-2">
   <script src="language.js?v=20261221-2"></script>
   <link rel="stylesheet" href="moon-wallpapers.css?v=1">
   <script src="moon-pass.js?v=2" defer></script>
   <link rel="stylesheet" href="moon-guide.css?v=2">
   <script type="module">
     if (location.protocol !== 'file:') {
-      try { await import('./city.js?v=20261224-1'); }
+      try { await import('./city.js?v=20261224-2'); }
       catch (error) {
         console.error(error);
         document.body.classList.remove('is-loading', 'is-arriving');

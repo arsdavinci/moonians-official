@@ -1,0 +1,65 @@
+/* Available only with the Christmas module. */
+.xmas-dock{display:none;position:absolute;left:var(--pad-x);top:calc(20px + min(13.1vw,65px) + env(safe-area-inset-top,0px));gap:4px}
+body.is-exploring:not(.is-meeting,.is-travelling,.is-asking,.no-3d) .xmas-dock{display:flex}
+.xmas-dock button,.xmas-book button,.xmas-book a,.x-photo button{border:0;font:inherit;font-weight:900;cursor:pointer;text-decoration:none;color:inherit}
+.xmas-dock button{position:relative;background:linear-gradient(155deg,#e72b57,#a01338);color:white;min-height:39px;padding:5px 10px;border:2px solid #fffbef;border-radius:20px;font:900 12px var(--city-round);box-shadow:0 3px 0 #7d1734,0 5px 13px #79213d45}
+.xmas-dock b{color:#ffe7a5}
+.xmas-dock #santa-visit{background:#fff9eb;color:#9c123a;padding-inline:9px}
+.xmas-dock .fresh:after{content:'';position:absolute;right:2px;top:-4px;border:2px solid white;background:#ffc339;width:9px;height:9px;border-radius:50%}
+.xmas-dock button:hover,.xmas-book button:hover,.xmas-book a:hover{filter:brightness(1.08);transform:translateY(-1px)}
+@media(min-width:760px){.xmas-dock{left:max(28px,env(safe-area-inset-left,0px));top:calc(91px + env(safe-area-inset-top,0px))}}
+@media(min-width:760px) and (min-height:701px) and (max-height:730px){.xmas-dock{top:calc(85px + env(safe-area-inset-top,0px))}.xmas-dock button{min-height:32px;padding-block:2px}}
+@media(max-height:440px){.xmas-dock{top:calc(10px + env(safe-area-inset-top,0px));left:calc(min(40vw,224px) + env(safe-area-inset-left,0px))}}
+@media(max-width:520px){.xmas-dock button{padding-inline:7px;font-size:11px}.xmas-dock{max-width:calc(100vw - 28px)}}
+@media(max-width:600px) and (max-height:440px){.xmas-dock #santa-visit{display:none}}
+.xmas-book{margin:auto;padding:0;color:#351d46;background:#fffaf1;width:min(440px,94vw);max-height:90dvh;border:2px solid #fff;border-radius:26px;box-shadow:0 26px 75px #22093770;font:800 14px/1.55 var(--city-round);overscroll-behavior:contain;scrollbar-width:thin}
+.xmas-book::backdrop{background:#160c36a6;backdrop-filter:blur(5px)}
+.xmas-book header{padding:22px 48px 19px 22px;position:relative;color:#fff;background:radial-gradient(circle at 88% -40%,#f04a6b,transparent 58%),linear-gradient(125deg,#821538,#b40d40)}
+.xmas-book header small,.x-feature small{color:#ffe090;font:700 11px var(--city-dot);letter-spacing:.14em}
+.xmas-book h2,.xmas-book h3,.xmas-book p{margin:4px 0}
+.xmas-book h2{font-size:clamp(18px,5.8vw,25px);line-height:1.3;text-wrap:balance}
+.xmas-book [data-x=close]{position:absolute;right:12px;top:14px;width:36px;height:36px;background:#fff2;border-radius:50%;font-size:22px}
+.x-body{padding:16px;display:grid;gap:14px;text-align:center}
+.x-dates{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.x-dates button{border-radius:13px;background:#f6e9df;padding:6px 0;font-size:16px;color:#82435a}
+.x-dates button[aria-pressed=true]{background:#006c60;color:white}
+.x-dates small{display:block;font-size:10px;height:15px}
+.x-feature{display:flex;align-items:center;text-align:left;gap:16px}
+.x-feature img{width:33%;aspect-ratio:3/4;object-fit:cover;object-position:center 80%;border-radius:20px}
+.x-feature small{color:#a31c48}
+.xmas-book h3{font-size:18px;line-height:1.35}
+.xmas-book p{font-size:13px;color:#624966}
+.xmas-book .x-primary,.x-shortcuts button,.x-photo button{padding:12px;border-radius:22px;color:white;background:#006c60}
+.xmas-book .x-primary{background:linear-gradient(155deg,#db1849,#a01338);box-shadow:0 3px 0 #740d28}
+.x-shortcuts{display:flex;flex-wrap:wrap;gap:7px}
+.x-shortcuts button{flex:1 1 auto;padding:11px 9px;font-size:13px}
+.xmas-book .x-back{background:none;color:#a71742;text-decoration:underline;text-underline-offset:4px;padding:6px}
+.xmas-book footer{color:#715774;font-size:11px;line-height:1.75}
+.x-album{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px}
+.x-album>div{background:#f4eae1;border-radius:17px;padding:9px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px}
+.x-album a{width:100%}
+.x-album img{border-radius:12px;display:block;width:100%;aspect-ratio:4/5;object-fit:cover;object-position:center 75%}
+.x-album a[download]{border-radius:18px;padding:8px;color:white;background:#006c60}
+.x-locked{min-height:140px;color:#826277}.x-locked b{font-size:32px}
+.x-card img{width:clamp(120px,25vh,200px);aspect-ratio:1;object-fit:cover;object-position:50% 66%;border-radius:26%;border:5px solid #ffdf93;box-shadow:0 7px 22px #c7773336;margin:10px}
+.x-card p{font-size:15px}
+.x-pop{position:relative}
+.x-pop:before{content:'🎁';position:absolute;top:0;inset-inline:0;font-size:84px;animation:unbox .65s both;pointer-events:none}
+.x-pop img{animation:unwrap .58s .38s both}
+@keyframes unbox{0%{transform:scale(.6) rotate(-12deg)}28%{transform:scale(1.05) rotate(10deg)}54%{transform:rotate(-7deg);opacity:1}100%{transform:translateY(-30%) scale(1.5);opacity:0}}
+@keyframes unwrap{0%{transform:scale(.25) rotate(-22deg);opacity:0}65%{transform:scale(1.08) rotate(6deg)}}
+.x-target{position:fixed;left:0;top:0;z-index:14;border:0;background:transparent;color:white;cursor:pointer;touch-action:manipulation;width:54px;height:56px;padding:0}
+.x-target span{position:absolute;top:-15px;left:50%;transform:translateX(-50%);font:900 12px var(--city-round);border-radius:30px;background:#a91240;border:2px solid white;white-space:nowrap;padding:2px 8px;box-shadow:0 2px 6px #45223e44}
+.x-target:focus-visible{outline:3px dashed #ffe48b}
+.x-target[data-kind=sleigh]{width:100px;height:78px}
+.x-target[data-kind=sleigh] span{top:-43px;background:#006453}
+.x-target[data-kind=snowman] span{top:-26px}
+.x-target[data-kind=gift] span{top:-30px}
+.x-target[data-kind=snowman]{height:86px}
+.x-finale{position:fixed;inset:22% 5% auto;pointer-events:none;text-align:center;z-index:14;font:900 clamp(20px,4vw,50px) var(--city-round);color:#fff7cd;text-shadow:0 2px 4px #701038,0 1px 22px #9b133c}
+.mp-mode .x-frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mp-mode:has(.x-frame) .mp-snap{margin-bottom:9vmin}
+.mp-mode .x-photo{position:absolute;left:12px;top:50%;transform:translateY(-50%);display:grid;gap:5px;pointer-events:auto}
+.mp-mode .x-photo button{font:900 12px var(--city-round);min-height:40px;padding:6px 9px;color:#fff;background:#962044}
+.mp-mode .x-handle{position:absolute;pointer-events:auto;touch-action:none;cursor:move;background:transparent;border:1px dashed #fff9;transform:translate(-50%,-50%);border-radius:50%;padding:0}
+@media(prefers-reduced-motion:reduce){.x-pop img{animation:none}.x-pop:before{display:none}}

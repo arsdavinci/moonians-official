@@ -147,6 +147,7 @@ export function mount(api) {
   }
   let rig;
   function frame(next) {
+    api.christmas?.clearFrame();
     if (next!=='photo') { rig?.detach(); rig=null; }
     hidePanel(); clearShot();
     if (!view) returnFocus = api.mode==='meet'?portrait:find(next==='live'?'.mp-pill':'[data-do=photo]');
@@ -176,6 +177,7 @@ export function mount(api) {
         </div>${button('snap',icon('camera'),'mp-snap')}`;
       rig ??= photoCamera(api,bar);
       rig.attach();
+      api.christmas?.frame(bar);
       find('.mp-snap').ariaLabel=t('シャッター','Shutter');
     } else {
       bar.innerHTML=exit+`<div class="mp-caption">♫　${t('ぼくらはムーニアンズ','We Are Moonians')}</div>
@@ -204,15 +206,18 @@ export function mount(api) {
       ctx.drawImage(canvas,0,0);
       const unit=Math.min(w,h)/100;
       ctx.scale(unit,unit);
-      ctx.strokeStyle='#ffffffc0'; ctx.lineWidth=.32;
-      ctx.strokeRect(2,2,w/unit-4,h/unit-4);
-      ctx.shadowBlur=unit; ctx.shadowColor='#311958';
-      ctx.fillStyle='#fff';ctx.font='bold 2.55px sans-serif';
-      ctx.fillText('MOONIANS    ✦    '+date,5,h/unit-5);
+      if (!api.christmas?.printFrame(ctx,w/unit,h/unit)) {
+        ctx.strokeStyle='#ffffffc0'; ctx.lineWidth=.32;
+        ctx.strokeRect(2,2,w/unit-4,h/unit-4);
+        ctx.shadowBlur=unit; ctx.shadowColor='#311958';
+        ctx.fillStyle='#fff';ctx.font='bold 2.55px sans-serif';
+        ctx.fillText('MOONIANS    ✦    '+date,5,h/unit-5);
+      }
       paper.toBlob(blob=>{
         if (!blob) return failed();
         if (id!==photoRequest) return;
         rig.detach();
+        api.christmas?.clearFrame();
         shotURL=URL.createObjectURL(blob);
         bar.innerHTML=`<div class="mp-proof"><img alt="${t('撮影した写真','Your photo')}" src="${shotURL}">
           <div>${button('photo',t('撮り直す','Retake'))}
@@ -335,6 +340,7 @@ export function mount(api) {
   const deliveryPoint=new THREE.Vector3(), facing=new THREE.Vector3();
   let elapsed=0;
   return {
+    photo: () => frame('photo'),
     get framing() {return !!view;},
     get watching() {return view==='live';},
     pose() {

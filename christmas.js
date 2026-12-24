@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {festival} from './christmas-event.js?v=1';
 
 // The original cap, jacket and sleeves share a single animated mesh. Colour the
 // fabric in bind pose so the cuffs, placket and belt move with the existing skin.
@@ -53,11 +54,19 @@ function dress(model, parts, trim) {
     bones[index].add(piece);
   }
   skin.material = coat;
-  return () => {
+  function passenger() {
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(skin.geometry,coat);
+    body.applyMatrix4(bindPose);
+    group.add(body);
+    for (const piece of parts) group.add(new THREE.Mesh(piece.geometry,trim));
+    return group;
+  }
+  return {passenger, undress() {
     skin.material = original;
     coat.dispose();
     for (const piece of parts) piece.removeFromParent();
-  };
+  }};
 }
 
 // A single draw call for the snow. The flakes stay in the plaza when the
@@ -84,19 +93,23 @@ function snowfall(phone) {
         p.x += .55 * sin(elapsed * .8 + p.z);
         vec4 mv = modelViewMatrix * vec4(p, 1.);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = pixelRatio * clamp((32. + seed * 44.) / max(1., -mv.z), 1., 8.);
+        gl_PointSize = pixelRatio * clamp((42. + seed * 65.) / max(1., -mv.z), 1., 13.);
         opacity = smoothstep(2., 7., -mv.z) * smoothstep(.3, 1., p.y);
       }`,
     fragmentShader: `
       varying float opacity;
       void main() {
-        float d = length(gl_PointCoord - .5);
-        gl_FragColor = vec4(1., 1., 1., opacity * (1. - smoothstep(.14, .5, d)));
+        vec2 p = gl_PointCoord - .5;
+        float d = length(p), a = atan(p.y,p.x);
+        float tip = pow(abs(cos(a*3.)), 8.);
+        float flake = 1. - smoothstep(.08 + .32*tip, .2 + .3*tip, d);
+        gl_FragColor = vec4(1., 1., 1., opacity * flake);
       }`
   }));
 }
 
-export async function decorate({scene, model, loader, phone, visit}) {
+export async function decorate(api) {
+  const {scene, model, loader, phone} = api;
   const {scene: assets} = await loader.loadAsync('assets/city/christmas.glb');
   const meshes = assets.children.slice();
   const fir = assets.getObjectByName('Fir'), gifts = assets.getObjectByName('Gifts');
@@ -106,7 +119,7 @@ export async function decorate({scene, model, loader, phone, visit}) {
     mesh.geometry.computeVertexNormals();
   }
   const trim = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8, envMapIntensity: .4});
-  const undress = dress(model, parts, trim);
+  const {undress,passenger} = dress(model, parts, trim);
   const decor = new THREE.Group(), snow = snowfall(phone);
   const pine = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8, envMapIntensity: .2});
   const trees = [];
@@ -122,18 +135,12 @@ export async function decorate({scene, model, loader, phone, visit}) {
   }
   scene.add(decor, snow);
 
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.id = 'santa-visit';
-  button.translate = false;
-  const label = () => {
-    button.textContent = document.documentElement.lang === 'ja' ? 'ぴょんぴーサンタに会う' : 'Meet Santa Pyonpy';
-  };
-  label();
-  document.addEventListener('moonians:languagechange', label);
-  button.addEventListener('click', visit);
-  document.querySelector('.city-top').append(button);
+  const css = document.createElement('link');
+  css.rel = 'stylesheet'; css.href = './christmas.css?v=1';
+  document.head.append(css);
+  const event = festival(api,{passenger, trees, gifts, pine, hat:parts[0]});
   return {
+    ...event,
     update(dt, camera) {
       snow.material.uniforms.elapsed.value += dt;
       // Keep the stage in view if the visitor swings behind the trees.
@@ -143,10 +150,11 @@ export async function decorate({scene, model, loader, phone, visit}) {
         tree.visible = scale > .01;
         tree.scale.setScalar(scale);
       }
+      event.update(dt);
     },
     dispose() {
-      button.remove();
-      document.removeEventListener('moonians:languagechange', label);
+      event.dispose();
+      css.remove();
       undress();
       scene.remove(decor, snow);
       for (const mesh of meshes) mesh.geometry.dispose();
