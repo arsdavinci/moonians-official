@@ -441,7 +441,7 @@ function start() {
   loadScene.add(new THREE.Points(warpGeo, new THREE.PointsMaterial({size: .7, map: dot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff0fb})));
 
   /* ── state ── */
-  let guide;
+  let guide, newYear;
   let mode = 'loading';            // loading → gate → intro → orbit → fly
   let progress = 0, progressView = 0, loaded = false;
   const camPos = V(40, 95, 190), camLook = V(0, 10, 0);
@@ -1130,7 +1130,7 @@ function start() {
       if (!day) {
         christmas?.dispose();
         christmas = null;
-        stageLight.position.set(0, 1.1, 0);
+        if (!newYear) stageLight.position.set(0, 1.1, 0);
         if (meeting === pyonMember) profilePortrait(meeting);
         return;
       }
@@ -1139,7 +1139,7 @@ function start() {
         .then(({decorate}) => decorate({
           scene, model, loader: modelLoader(), phone, camera, cast, traffic, moonDisc,
           get screen() { return N.bigScreen; }, get night() { return night; },
-          get exploring() { return mode === 'orbit' && !guide?.framing; },
+          get exploring() { return mode === 'orbit' && !guide?.framing && !newYear?.framing; },
           visit: () => meet('pyon'), photo: () => guide?.photo(), motionOff,
           nightView: () => setSky('night',false),
           turn(angle, tilt = 0) {
@@ -1306,7 +1306,7 @@ function start() {
       } else if (move.n === 'run') { hop = Math.abs(s1) * .08; sway = s2 * .55; }   // running on the spot, turning from side to side
     }
     pyon.rotation.y = pyonFacing + spin + sway; pyon.rotation.z = lean;
-    const closeUp = christmas && meeting === pyonMember;
+    const closeUp = newYear?.framing || (christmas && meeting === pyonMember);
     pyon.position.set(slide * (closeUp ? .16 : .82), .68 + hop * .78, 0);
     if (pyonShadow) { pyonShadow.position.set(pyon.position.x, .725, 0); const k = 1 - hop * 1.4; pyonShadow.scale.set(k, 1, k); }   // he is small now, so his hops and steps are smaller too
   }
@@ -1784,7 +1784,7 @@ function start() {
   }
   function applyOffset() {
     const w = innerWidth, h = innerHeight;
-    if (guide?.framing) camera.clearViewOffset();
+    if (guide?.framing || newYear?.framing) camera.clearViewOffset();
     else if (w < 760) camera.setViewOffset(w, h, 0, h * (.15 + .14 * Math.abs(shift)), w, h);   // on a phone the card fills the lower half, so the subject sits in the upper half
     else if (shift !== 0) camera.setViewOffset(w, h, -w * (shift > 0 ? .1 : .11) * shift, 0, w, h);   // profile: character on the right; question: place on the left
     else camera.clearViewOffset();
@@ -2374,12 +2374,12 @@ function start() {
         while (target - view.azT > Math.PI) target -= Math.PI * 2; while (target - view.azT < -Math.PI) target += Math.PI * 2;
         view.azT = target; view.tiltT = .34; view.idle = 0;
       }
-      if (!guide?.framing && view.idle > 1.8 && !still && !pointers.size) view.azT += dt * .045 * Math.min(1, (view.idle - 1.8) / 1.2);   // starts turning again soon after you let go, easing in
+      if (!guide?.framing && !newYear?.framing && view.idle > 1.8 && !still && !pointers.size) view.azT += dt * .045 * Math.min(1, (view.idle - 1.8) / 1.2);   // starts turning again soon after you let go, easing in
       const k = 1 - Math.pow(.0015, dt);
       view.az = lerp(view.az, view.azT, k); view.tilt = lerp(view.tilt, view.tiltT, k); view.rad = lerp(view.rad, view.radT, k);
       orbitPose(camPos, camLook);
     }
-    if (!guide?.pose()) { camera.position.copy(camPos); camera.lookAt(camLook); }
+    if (!newYear?.pose(still) && !guide?.pose()) { camera.position.copy(camPos); camera.lookAt(camLook); }
     sky.position.copy(camPos); stars.position.copy(camPos); stars.rotation.y = time * .004;
     sunDisc.position.copy(camPos).addScaledVector(sunDir, 760); moonDisc.position.copy(camPos).add(tmp2.set(260, 330, -620));
     christmas?.update(still ? 0 : dt, camera);
@@ -2443,12 +2443,12 @@ function start() {
     if (mode === 'ask' && asking && asking.id === 'game') { const v = vantage(asking.place), k = 1 - Math.pow(.02, dt); camPos.lerp(v.pos, k); camLook.lerp(v.look, k); }   // the UFO keeps flying, so the camera keeps up with it
     for (const m of signs) m.material.opacity = (.45 + .5 * night) * (.86 + .14 * Math.sin(time * 3.1 + m.userData.phase)) * (Math.sin(time * .7 + m.userData.phase * 2.3) > .985 ? .35 : 1);   // steady glow with a rare flicker
     if (N.stageArt && !still) N.stageArt.rotation.z += dt * .25;
-    if (guide?.watching) clearStageView();
+    if (guide?.watching || newYear?.framing) clearStageView();
     guide?.tick(dt, still);
     updateBursts(dt);
 
     // Labels and Pyonpy's speech bubble follow their spots on screen.
-    const showLabels = mode === 'orbit' && !guide?.framing;
+    const showLabels = mode === 'orbit' && !guide?.framing && !newYear?.framing;
     for (const place of Object.values(PLACES)) {
       if (!place.el || !place.node) continue;
       tmp.copy(place.id === 'game' ? N.UFO.position : place.node.position); tmp.y += place.labelY; tmp.project(camera);
@@ -2484,10 +2484,42 @@ function start() {
         canvas, camera, camLook, scene, renderer, sound, moonDisc, stageLight, stageFill,
         applyOffset, disarm, setSky, motionOff, get christmas() { return christmas; },
         get sky() { return autoSky ? 'auto' : nightT ? 'night' : 'day'; },
-        get night() { return night; }, get mode() { return mode; },
+        get night() { return night; }, get mode() { return newYear?.framing ? 'countdown' : mode; },
         sparkle: () => burst(V(0, 3.5, 0), PASTEL, 36, 4, .35)
       });
     }).catch(error => console.warn('Moon Post unavailable', error));
   }
+  // All visitors celebrate the same midnight, independent of the browser's time zone.
+  const opens = Date.parse('2026-12-30T00:00:00+09:00');
+  const midnight = Date.parse('2027-01-01T00:00:00+09:00');
+  const closes = Date.parse('2027-01-02T00:00:00+09:00');
+  let newYearTimer, pending = false;
+  function scheduleNewYear() {
+    clearTimeout(newYearTimer);
+    const now = Date.now();
+    if (now < opens || now >= closes) {
+      newYear?.dispose();
+      newYear = null;
+      if (!christmas) stageLight.position.set(0, 1.1, 0);
+      if (now < opens) newYearTimer = setTimeout(scheduleNewYear, Math.min(opens - now, 2147483647));
+      return;
+    }
+    newYearTimer = setTimeout(scheduleNewYear, closes - now);
+    if (pending || newYear) return;
+    pending = true;
+    import('./new-year.js?v=1').then(({mount}) => {
+      if (Date.now() < opens || Date.now() >= closes) return;
+      newYear = mount({
+        scene, camera, midnight, applyOffset, setSky, disarm,
+        get sky() { return autoSky ? 'auto' : nightT ? 'night' : 'day'; },
+        get exploring() { return mode === 'orbit' && !guide?.framing && !pointers.size; }
+      });
+      stageLight.position.set(1.7, 3.7, 5.8);
+    }).catch(error => console.warn('New Year unavailable', error))
+      .finally(() => { pending = false; });
+  }
+  scheduleNewYear();
+  addEventListener('pageshow', scheduleNewYear);
+  document.addEventListener('visibilitychange', scheduleNewYear);
   frame = requestAnimationFrame(tick);
 }

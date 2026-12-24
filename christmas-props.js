@@ -5,7 +5,7 @@ const red=0xd11037, snow=0xfff9ee, gold=0xffbd29, pine=0x007459;
 const v=(...a)=>new T.Vector3(...a);
 
 // Bake each multicolour prop into one mesh. Repeats share its geometry.
-function sculpt(build) {
+export function sculpt(build) {
   const parts=[];
   function piece(g,tint,x=0,y=0,z=0) {
     if (g.index) g=g.toNonIndexed();
