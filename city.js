@@ -2507,7 +2507,7 @@ function start() {
     newYearTimer = setTimeout(scheduleNewYear, closes - now);
     if (pending || newYear) return;
     pending = true;
-    import('./new-year.js?v=1').then(({mount}) => {
+    import('./new-year.js?v=2').then(({mount}) => {
       if (Date.now() < opens || Date.now() >= closes) return;
       newYear = mount({
         scene, camera, midnight, applyOffset, setSky, disarm,
