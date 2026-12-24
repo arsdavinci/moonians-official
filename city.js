@@ -1135,7 +1135,7 @@ function start() {
         return;
       }
       if (christmas) { christmas.setDay(day); return; }
-      import('./christmas.js?v=20261224-2')
+      import('./christmas.js?v=20261224-3')
         .then(({decorate}) => decorate({
           scene, model, loader: modelLoader(), phone, camera, cast, traffic, moonDisc,
           get screen() { return N.bigScreen; }, get night() { return night; },
@@ -1821,7 +1821,7 @@ function start() {
     const photo = $('#profile-photo'), face = m.spec.photo || m.id;
     photo.hidden = !PHOTOS[face];
     if (!photo.hidden) {
-      photo.src = 'assets/city/faces/' + (santa ? 'pyon-santa' : face) + '.jpg?v=2';
+      photo.src = 'assets/city/faces/' + (santa ? 'pyon-santa' : ['ranpyon','ramune','kaguya'].includes(face) ? face + '-city' : face) + '.jpg?v=2';
       photo.alt = tr(m.spec.name);
     }
     $('#profile-kicker').textContent = santa ? 'XMAS 12.24–12.30' : m.spec.kicker;
@@ -2507,7 +2507,7 @@ function start() {
     newYearTimer = setTimeout(scheduleNewYear, closes - now);
     if (pending || newYear) return;
     pending = true;
-    import('./new-year.js?v=2').then(({mount}) => {
+    import('./new-year.js?v=3').then(({mount}) => {
       if (Date.now() < opens || Date.now() >= closes) return;
       newYear = mount({
         scene, camera, midnight, applyOffset, setSky, disarm,

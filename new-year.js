@@ -59,6 +59,7 @@ export function mount(api) {
         <div class="ny-result" aria-live="polite"></div>
         <div class="ny-actions">
           <button class="ny-draw"></button>
+          <a download="Moonians-2027.jpg" href="assets/city/events/first-sun.jpg"><img alt=""><span></span></a>
         </div><button class="ny-again"></button>
       </div></footer>`;
   document.querySelector('.city-top').append(button);
@@ -74,7 +75,9 @@ export function mount(api) {
     draw.textContent=t('おみくじを引く','Draw a fortune');
     result.hidden=!pick;
     if(pick) result.innerHTML=`<b>✿ ${t(pick[0],pick[1])} ✿</b>${t(pick[2],pick[3])}`;
+    q('a span').textContent=t('初日の出の待ち受けを保存','Save sunrise wallpaper');
     q('.ny-again').textContent=reduced?t('✧ 次の花火','✧ Next fireworks'):t('✧ 花火をもう一度','✧ Replay fireworks');
+    if(!q('img').hasAttribute('src')) q('img').src='assets/city/events/first-sun-small.webp';
   }
   function labels(seconds) {
     const happy=seconds<=0, final=seconds<=10&&!happy;
@@ -88,7 +91,7 @@ export function mount(api) {
     timer.textContent=happy?'2027':clock(seconds);
     q('small').textContent=happy?t('今年もよろしくなのじゃ！','Let’s hop into the new year!'):t('1月1日 午前0時　日本時間','JAN 1 ・ 00:00 JST');
     q('.ny-info').hidden=happy;
-    q('.ny-info').innerHTML=t('ぴょんぴーと一緒に年越し！<br>元日は花火と新春おみくじを楽しもう！','Ring in the new year with Pyonpy!<br>Fireworks and a New Year fortune at midnight.');
+    q('.ny-info').innerHTML=t('ぴょんぴーと一緒に年越し！<br>元日は花火とおみくじ、限定待ち受けも。','Ring in the new year with Pyonpy!<br>Fireworks, a fortune and a wallpaper at midnight.');
     q('.ny-gifts').hidden=!happy;
     if(happy) gift();
   }

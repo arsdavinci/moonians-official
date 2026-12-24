@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {festival} from './christmas-event.js?v=1';
+import {festival} from './christmas-event.js?v=2';
 
 // The original cap, jacket and sleeves share a single animated mesh. Colour the
 // fabric in bind pose so the cuffs, placket and belt move with the existing skin.

@@ -33,12 +33,12 @@ const fortunes = [
 const walls = [
   ['santa',1,'雪の街のサンタ','Santa in the snow'],
   ['aurora',2,'オーロラの夜','Aurora night'],
-  ['sleigh',3,'ふたりの宇宙ソリ','Space sleigh'],
-  ['party',4,'みんなでパーティー','The whole gang'],
-  ['reindeer',6,'トナカイらんぴょん','Reindeer Ranpyon']
+  ['star-sleigh',3,'ふたりの宇宙ソリ','Space sleigh'],
+  ['moon-party',4,'みんなでパーティー','The whole gang'],
+  ['winter-parade',6,'トナカイらんぴょん','Reindeer Ranpyon']
 ];
 const base = 'assets/city/christmas/';
-const face = name => 'assets/city/faces/' + name + '.jpg';
+const face = name => 'assets/city/faces/' + name + (['ranpyon','ramune','kaguya'].includes(name) ? '-city' : '') + '.jpg';
 const action = (key, text, css = '') => `<button type="button" class="${css}" data-x="${key}">${text}</button>`;
 const key = 'christmas.2026.';
 const pass = window.MoonPass;
@@ -79,7 +79,7 @@ export function festival(api, props) {
   }
   function home() {
     const row = dates[selected - 1], ready = selected <= day;
-    const cover = selected>=6 && day>=6 ? 'reindeer' : selected>=2 && day>=2 ? 'aurora' : 'santa';
+    const cover = selected>=6 && day>=6 ? 'winter-parade' : selected>=2 && day>=2 ? 'aurora' : 'santa';
     const play = ['draw','lights','sleigh','hunt','photo','parade','finale'][selected-1];
     const cta = [draw() == null ? t('無料でガチャを引く','Open today’s capsule') : t('今日の結果を見る','See today’s prize'),
       t('夜空を見上げる','See the night sky'),t('ソリを探す','Find Santa'),count()===7?t('集合壁紙を見る','See group wallpaper'):t('探しに行く','Start looking'),
@@ -104,13 +104,13 @@ export function festival(api, props) {
       ${pass.persistent?t('ガチャと集めた箱はこのブラウザに記録されます。','Prizes are saved in this browser.'):t('保存できないため、このページを閉じると記録が消えます。','Storage unavailable. Progress lasts until you leave.')}</footer>`,false);
   }
   function unlocked([id, start]) {
-    return day >= start && (id !== 'party' || count() === 7) && (id !== 'sleigh' || read('caught') === true);
+    return day >= start && (id !== 'moon-party' || count() === 7) && (id !== 'star-sleigh' || read('caught') === true);
   }
   function album() {
     page(t('クリスマスの待ち受け','Christmas wallpapers'), `<p>${t('画像を開いて長押し、または保存ボタンを使ってね。','Open and hold an image or use the save button.')}</p>
       <div class="x-album">${walls.map(w => {
         const [id,start,ja,en] = w, title = t(ja,en), file = base+id+'.jpg';
-        if (!unlocked(w)) return `<div class="x-locked"><b>✧</b>${day<start?t('12/'+(23+start)+' に登場','Dec '+(23+start)):id==='party'?t('箱を7個集めよう','Find all 7 boxes'):t('ソリをタップ','Catch Santa')}</div>`;
+        if (!unlocked(w)) return `<div class="x-locked"><b>✧</b>${day<start?t('12/'+(23+start)+' に登場','Dec '+(23+start)):id==='moon-party'?t('箱を7個集めよう','Find all 7 boxes'):t('ソリをタップ','Catch Santa')}</div>`;
         return `<div><a href="${file}" target="_blank" rel="noopener"><img src="${base+id}-small.webp" alt="${title}"></a>
           <strong>${title}</strong><a download="Moonians-${id}.jpg" href="${file}">↓ ${t('保存','Save')}</a></div>`;
       }).join('')}</div>`);
@@ -151,7 +151,7 @@ export function festival(api, props) {
   function catchSanta() {
     if (day < 3) return;
     write('caught',true);
-    page(t('見つかってしまったじょ〜！','You caught me!'),`<div class="x-card x-pop"><img src="${base}sleigh-small.webp" alt="">
+    page(t('見つかってしまったじょ〜！','You caught me!'),`<div class="x-card x-pop"><img src="${base}star-sleigh-small.webp" alt="">
       <p>${t('空の旅のおすそわけだじょ。','Take a piece of the night sky home!')}</p></div>
       ${action('album',t('宇宙ソリの壁紙を受け取る','Claim your sleigh wallpaper'),'x-primary')}`);
   }
