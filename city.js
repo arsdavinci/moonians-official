@@ -1111,6 +1111,43 @@ function start() {
   });
 
   /* ── Pyonpy on the plaza stage ── */
+  let christmas;
+  function scheduleChristmas(model) {
+    const from = Date.parse('2026-12-24T00:00:00+09:00');
+    const until = Date.parse('2026-12-31T00:00:00+09:00');
+    let timer, active = false;
+    function refresh() {
+      clearTimeout(timer);
+      const now = Date.now();
+      if (now < until) {
+        const next = now < from ? from : until;
+        timer = setTimeout(refresh, Math.min(next - now, 2147483647));
+      }
+      const show = now >= from && now < until;
+      if (active === show) return;
+      active = show;
+      if (!active) {
+        christmas?.dispose();
+        christmas = null;
+        stageLight.position.set(0, 1.1, 0);
+        if (meeting === pyonMember) profilePortrait(meeting);
+        return;
+      }
+      import('./christmas.js?v=20261224-1')
+        .then(({decorate}) => decorate({scene, model, loader: modelLoader(), phone, visit: () => meet('pyon')}))
+        .then(event => {
+          if (!active) { event.dispose(); return; }
+          christmas = event;
+          // Light his face from above the audience, clear of the hat brim.
+          stageLight.position.set(1.7, 3.7, 5.8);
+          if (meeting === pyonMember) profilePortrait(meeting);
+        })
+        .catch(error => console.warn('Christmas decorations unavailable', error));
+    }
+    refresh();
+    addEventListener('pageshow', refresh);
+    document.addEventListener('visibilitychange', refresh);
+  }
   const LINES = ['ようこそ、パステルムーンシティへ！ 吾輩が案内するじょ〜。', '行きたい建物をタップしてだ！', 'ぶどうまんじゅう、食べたいんじゃ〜。', 'らんぴょん、どこ行ったんじゃろ？'];
   let lineIndex = 0, bubbleTimer = 0;
   // Rigs move inside their parent group. Use a generous fixed envelope in
@@ -1131,6 +1168,7 @@ function start() {
       model.traverse(node => { if (node.isMesh) { (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => { m.envMapIntensity = .5; }); } });
       cullRig(model, 1.65);
       pyon = new THREE.Group(); pyon.position.set(0, .68, 0); pyon.add(model); scene.add(pyon); pyonShadow = blobShadow(1.3);
+      scheduleChristmas(model);
       pyonMixer = new THREE.AnimationMixer(model);
       gltf.animations.forEach(clip => {
         clip.tracks = clip.tracks.filter(track => !/^(root|RootNode)\.position$/.test(track.name));
@@ -1253,7 +1291,8 @@ function start() {
       } else if (move.n === 'run') { hop = Math.abs(s1) * .08; sway = s2 * .55; }   // running on the spot, turning from side to side
     }
     pyon.rotation.y = pyonFacing + spin + sway; pyon.rotation.z = lean;
-    pyon.position.set(slide * .82, .68 + hop * .78, 0);
+    const closeUp = christmas && meeting === pyonMember;
+    pyon.position.set(slide * (closeUp ? .16 : .82), .68 + hop * .78, 0);
     if (pyonShadow) { pyonShadow.position.set(pyon.position.x, .725, 0); const k = 1 - hop * 1.4; pyonShadow.scale.set(k, 1, k); }   // he is small now, so his hops and steps are smaller too
   }
   /* ── monitors: clips from the site play on every screen; the big Moon Vision screen loops the 3D anime ── */
@@ -1762,12 +1801,23 @@ function start() {
     }
     return best;
   }
+  function profilePortrait(m) {
+    const santa = christmas && m === pyonMember;
+    const photo = $('#profile-photo'), face = m.spec.photo || m.id;
+    photo.hidden = !PHOTOS[face];
+    if (!photo.hidden) {
+      photo.src = 'assets/city/faces/' + (santa ? 'pyon-santa' : face) + '.jpg?v=2';
+      photo.alt = tr(m.spec.name);
+    }
+    $('#profile-kicker').textContent = santa ? 'XMAS 12.24–12.30' : m.spec.kicker;
+  }
   async function meet(id) {
     const m = id === 'pyon' ? (pyon ? Object.assign(pyonMember, {group: pyon}) : null) : cast.find(x => x.id === id); if (!m || mode !== 'orbit' || !m.group.visible) return;
     mode = 'fly'; meeting = m; m.stopped = !m.spec.ride; body.classList.add('is-meeting');   // riders keep driving; the camera rides along
     hintEl.classList.remove('is-on'); bubbleEl.hidden = true;
     sound.fx.select(); playCast(m, 'Idle'); m.hop = 1;
     const p = m.group.position.clone(), eye = m.spec.height * .58;
+    if (christmas && m === pyonMember) p.set(0, .68, 0);
     // stand where the view is clear: a set side for those on the roads, otherwise wherever the camera already is
     const away = (m.spec.view === 'out' ? p.clone().setY(0).applyAxisAngle(V(0, 1, 0), .9) : m.spec.view ? V(m.spec.view[0], 0, m.spec.view[1]) : camPos.clone().sub(p).setY(0)).normalize();
     const small = innerWidth < 760, reach = m.spec.ride ? 4.4 : m.spec.height * (small ? 2.3 : 1.75), lift = m.spec.ride ? 1.0 : 0;   // riders in the car are seen from a little further back and above
@@ -1788,8 +1838,8 @@ function start() {
     if (m === pyonMember) playPyon(pyonActions.Cheer ? 'Cheer' : 'Jump', true);
     if (m.face) { m.face.set(3, .7); setTimeout(() => m.face && m.face.set(0, 4), 700); }
     burst(p.clone().add(V(0, m.spec.height * .9, 0)), PASTEL, 46, 5, .7);
-    const photo = $('#profile-photo'); const face = m.spec.photo || m.id; photo.hidden = !PHOTOS[face]; if (PHOTOS[face]) { photo.src = 'assets/city/faces/' + face + '.jpg?v=2'; photo.alt = tr(m.spec.name); }
-    $('#profile-kicker').textContent = m.spec.kicker; $('#profile-role').textContent = tr(m.spec.role);
+    profilePortrait(m);
+    $('#profile-role').textContent = tr(m.spec.role);
     $('#profile-name').textContent = tr(m.spec.name); $('#profile-text').textContent = tr(m.spec.text);
     { const key = m.spec.sheet || {pyon: 'pyonpy', luva: 'zaluva', pt: 'ptputy', robot: 'yanabisu'}[m.id] || m.id, lang = new URL(location.href).searchParams.get('lang') || document.documentElement.lang || 'ja';
       $('#profile-more').href = `friends.html?open=${key}&lang=${lang}`; }   // their full profile, opened
@@ -2315,6 +2365,7 @@ function start() {
       orbitPose(camPos, camLook);
     }
     if (!guide?.pose()) { camera.position.copy(camPos); camera.lookAt(camLook); }
+    christmas?.update(still ? 0 : dt, camera);
     sky.position.copy(camPos); stars.position.copy(camPos); stars.rotation.y = time * .004;
     sunDisc.position.copy(camPos).addScaledVector(sunDir, 760); moonDisc.position.copy(camPos).add(tmp2.set(260, 330, -620));
     if (N.screenFace) N.screenFace.material.color.setScalar(boost.screen * (.93 + .07 * Math.sin(time * 9) + (Math.sin(time * 2.3) > .97 ? -.2 : 0)));
