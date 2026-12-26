@@ -741,7 +741,36 @@ function start() {
   let ufoAngle = 2.4, ufoRise = 1, airshipStart = null;
   const UFO_R = 66, UFO_Y = 34, UFO_TURN = .16;      // the UFO's circle: radius, height, radians a second
 
+  const christmasFrom = Date.parse('2026-12-24T00:00:00+09:00');
+  const christmasUntil = Date.parse('2026-12-31T00:00:00+09:00');
+  let holidayFilm = Date.now() >= christmasFrom && Date.now() < christmasUntil;
   let animePoster, animeScreen;
+  function loadAnimePoster(face) {
+    const holiday = holidayFilm;
+    const poster = holiday ? 'christmas-2026.jpg' : 'uchu-ramen-poster.jpg';
+    new THREE.TextureLoader().load('assets/anime/' + poster, texture => {
+      if (holiday !== holidayFilm) { texture.dispose(); return; }
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const want = 13.6 / 7.6, have = texture.image.width / texture.image.height;
+      if (have > want) { texture.repeat.x = want / have; texture.offset.x = (1 - texture.repeat.x) / 2; }
+      else { texture.repeat.y = have / want; texture.offset.y = (1 - texture.repeat.y) / 2; }
+      face.material.map = texture; face.material.color.set(0xffffff); face.material.needsUpdate = true;
+      animePoster?.dispose();
+      animePoster = texture; updateAnimePicture();
+    });
+  }
+  function setHolidayFilm(active) {
+    if (active === holidayFilm) return;
+    holidayFilm = active;
+    if (N.screenFace) loadAnimePoster(N.screenFace);
+    if (!animeScreen) return;
+    const entry = animeScreen.userData.entry;
+    entry.src = active ? 'city/v/christmas-2026' : 'city/v/ramen';
+    entry.url = 'assets/' + entry.src + '.mp4';
+    entry.el.removeAttribute('src');
+    entry.el.load();
+    if (entry.active) playScreen(entry);
+  }
   function updateAnimePicture() {
     if (!animeScreen) return;
     const {el, texture} = animeScreen.userData.entry;
@@ -768,14 +797,7 @@ function start() {
     if (screen) {
       const face = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 7.6), new THREE.MeshBasicMaterial({color: 0xbfe6ff}));
       face.position.z = .13; screen.add(face); N.screenFace = face;
-      new THREE.TextureLoader().load('assets/anime/uchu-ramen-poster.jpg', texture => {
-        texture.colorSpace = THREE.SRGBColorSpace;
-        const want = 13.6 / 7.6, have = texture.image.width / texture.image.height;
-        if (have > want) { texture.repeat.x = want / have; texture.offset.x = (1 - texture.repeat.x) / 2; }
-        else { texture.repeat.y = have / want; texture.offset.y = (1 - texture.repeat.y) / 2; }
-        face.material.map = texture; face.material.color.set(0xffffff); face.material.needsUpdate = true;
-        animePoster = texture; updateAnimePicture();
-      });
+      loadAnimePoster(face);
     }
     ['Anime_ShutterL', 'Anime_ShutterR'].forEach(name => { if (N[name]) shutterBase[name] = N[name].position.clone(); });
 
@@ -1113,8 +1135,7 @@ function start() {
   /* ── Pyonpy on the plaza stage ── */
   let christmas;
   function scheduleChristmas(model) {
-    const from = Date.parse('2026-12-24T00:00:00+09:00');
-    const until = Date.parse('2026-12-31T00:00:00+09:00');
+    const from = christmasFrom, until = christmasUntil;
     const dayLength = 86400000;
     let timer, day = 0;
     function refresh() {
@@ -1125,6 +1146,7 @@ function start() {
         const next = from + today * dayLength;
         timer = setTimeout(refresh, Math.min(next - now, 2147483647));
       }
+      setHolidayFilm(today > 0);
       if (day === today) return;
       day = today;
       if (!day) {
@@ -1478,10 +1500,10 @@ function start() {
       node.add(videoScreen(CLIPS[pick], node.userData.w, node.userData.h));
     });
     window.__clipGap = Math.min(...shown.flatMap(list => list.flatMap((p, i) => list.slice(i + 1).map(q => p.distanceTo(q)))));
-    const anchor = PLACES.anime.node, big = videoScreen('city/v/ramen', 11.9, 6.7);
+    const anchor = PLACES.anime.node, big = videoScreen(holidayFilm ? 'city/v/christmas-2026' : 'city/v/ramen', 11.9, 6.7);
     animeScreen = big;
     const featured = big.userData.entry;
-    featured.el.addEventListener('loadeddata', updateAnimePicture, {once: true});
+    featured.el.addEventListener('loadeddata', updateAnimePicture);
     updateAnimePicture();
     // Keep the poster until the screen approaches the camera's view.
     const holder = new THREE.Group(); holder.position.copy(anchor.position); holder.quaternion.copy(anchor.quaternion);

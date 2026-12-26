@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080717">
   <title>ムーニアンズ 3Dアニメ｜月の内側から、宇宙のお話を。</title>
-  <meta name="description" content="らんぴょんとぴょんぴーの3Dアニメ劇場。第1話「ワレモノ注意、ぴょんぴー在中」公開中。つづきのお話も準備中です。">
+  <meta name="description" content="らんぴょんとぴょんぴーの3Dアニメ劇場。クリスマス短編「最後のひと箱」と第1話「ワレモノ注意、ぴょんぴー在中」を公開中。">
   <meta property="og:type" content="website">
   <meta property="og:title" content="ムーニアンズ 3Dアニメ｜月の内側から、宇宙のお話を。">
-  <meta property="og:image" content="https://moonians-official.com/assets/anime/episode-01-poster.jpg">
+  <meta property="og:image" content="https://moonians-official.com/assets/anime/christmas-2026.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://moonians-official.com/anime.html">
   <link rel="icon" href="assets/favicon.png?v=1" type="image/png" sizes="256x256">
@@ -40,12 +40,29 @@
         <p class="eyebrow">MOONIANS 3D ANIME THEATER</p>
         <h1><span class="hero-line">ムーニアンズの</span><br><span class="hero-line hero-gradient">3Dアニメ劇場。</span></h1>
         <p class="anime-lead">らんぴょんとぴょんぴーが、3Dアニメになりました。<br>月と宇宙の、ちいさなお話を少しずつ。</p>
-        <a class="button anime-cta" href="#episode-1">第1話を観る <span>↘</span></a>
+        <a class="button anime-cta" href="#christmas">クリスマス編を観る <span>↘</span></a>
       </div>
     </section>
 
     <section class="crawl-scene" aria-label="これまでのお話">
       <div class="crawl-stage"><div class="crawl-text"><p>月の内側には、街がある。</p><p>三日月大使館で出会った、<br>らんぴょんとぴょんぴー。</p><p>笑いと愛で、<br>月と地球をつなぐために。</p><p>二人は、地球へやってきた。</p></div></div>
+    </section>
+
+    <section class="section-wrap section-space" id="christmas" aria-label="クリスマス特別編">
+      <article class="episode-feature">
+        <div class="episode-screen">
+          <video controls playsinline preload="none" poster="assets/anime/christmas-2026.jpg" width="1280" height="720" aria-label="クリスマス特別編「最後のひと箱」">
+            <source src="assets/anime/christmas-2026.mp4" type="video/mp4">
+          </video>
+          <button class="episode-play" type="button" aria-label="クリスマス特別編「最後のひと箱」を再生する"><span aria-hidden="true">▶</span></button>
+        </div>
+        <div class="episode-info">
+          <p class="episode-number"><span class="big-label">CHRISTMAS SPECIAL</span><span class="episode-chip is-live">公開中</span></p>
+          <h3>最後のひと箱</h3>
+          <p>星空をかける、らんぴょんとサンタぴょんぴー。<br>配り終えたはずのソリから、赤いリボンの箱がころん。<br>このプレゼント、いったい誰のぶん？</p>
+          <p class="episode-meta">30秒 ／ 音声あり</p>
+        </div>
+      </article>
     </section>
 
     <section class="section-wrap section-space" id="episode-1">
@@ -88,17 +105,21 @@
   </main>
   <footer><div class="section-wrap footer-top"><a class="brand" href="./" data-language-link aria-label="ムーニアンズ ホーム"><img src="assets/city/header-logo.webp" data-src-en="assets/city/header-logo-en.webp" alt="ムーニアンズ" width="570" height="196" loading="lazy"></a><p>地球を愛で満たそう。<br><span>FROM THE MOON, WITH LOVE.</span></p><a class="back-top" href="#main" aria-label="ページの先頭へ戻る">↑</a></div><div class="section-wrap footer-bottom"><small>© 2026 MOONIANS</small><a data-language-link href="./">← ムーニアンズの街へ戻る</a><span>MADE ON EARTH. LOVED ON THE MOON.</span></div><div class="footer-giant" aria-hidden="true">MOONIANS</div></footer>
   <script>
-    (function () {
-      var video = document.getElementById('episode-video');
-      var play = document.querySelector('.episode-play');
+    var episodes = document.querySelectorAll('.episode-screen video');
+    episodes.forEach(function (video) {
+      var play = video.parentElement.querySelector('.episode-play');
       // Same quiet check as the home page: ?quiet-test=1 keeps the sound at 5%.
       if (new URL(location.href).searchParams.get('quiet-test') === '1') video.volume = .05;
       // The big button starts playback; the browser's own controls appear once it plays.
       video.controls = false;
       play.addEventListener('click', function () { video.play(); });
-      video.addEventListener('play', function () { play.hidden = true; video.controls = true; });
+      video.addEventListener('play', function () {
+        episodes.forEach(function (other) { if (other !== video) other.pause(); });
+        play.hidden = true;
+        video.controls = true;
+      });
       video.addEventListener('ended', function () { play.hidden = false; video.controls = false; video.load(); });
-    })();
+    });
   </script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "1cb8e603855941a5a322d69a4580dd87"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
