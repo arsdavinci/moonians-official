@@ -132,7 +132,9 @@ export function lightSky(api,props,group,own) {
       sparks.material.uniforms.clock.value=time+1.6;
       sparks.material.uniforms.finale.value=Number(finale);
       if(api.screen && !film.plane.parent)api.screen.add(film.plane);
-      if(api.screen?.visible)film.paint(time,finale);
+      // Keep Moon Vision unobstructed except during the finale or on video failure.
+      film.plane.visible=!!finale || api.screenFailed;
+      if(film.plane.visible && api.screen?.visible)film.paint(time,finale);
     },
     clear() {
       film.plane.removeFromParent();

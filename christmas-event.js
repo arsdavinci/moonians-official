@@ -1,5 +1,5 @@
 // Christmas week, 2026. All dates come from the same JST clock in city.js.
-import {createShow} from './christmas-show.js?v=1';
+import {createShow} from './christmas-show.js?v=2';
 import {photoStamps} from './christmas-photo.js?v=1';
 
 const t = (ja, en) => document.documentElement.lang === 'ja' ? ja : en;

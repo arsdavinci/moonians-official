@@ -1157,9 +1157,10 @@ function start() {
         return;
       }
       if (christmas) { christmas.setDay(day); return; }
-      import('./christmas.js?v=20261224-3')
+      import('./christmas.js?v=20261226-2')
         .then(({decorate}) => decorate({
           scene, model, loader: modelLoader(), phone, camera, cast, traffic, moonDisc,
+          get screenFailed() { return !!animeScreen?.userData.entry.el.error; },
           get screen() { return N.bigScreen; }, get night() { return night; },
           get exploring() { return mode === 'orbit' && !guide?.framing && !newYear?.framing; },
           visit: () => meet('pyon'), photo: () => guide?.photo(), motionOff,

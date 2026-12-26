@@ -1,6 +1,6 @@
 import * as T from 'three';
 import * as prop from './christmas-props.js?v=1';
-import {lightSky} from './christmas-sky.js?v=1';
+import {lightSky} from './christmas-sky.js?v=2';
 
 const t=(ja,en)=>document.documentElement.lang==='ja'?ja:en;
 const tau=Math.PI*2;
