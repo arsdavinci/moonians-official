@@ -1,3 +1,4 @@
+import {greeting} from './new-year-bow.js?v=1';
 import {giftLink} from './year-gift.js?v=1';
 import {ornaments} from './new-year-props.js?v=1';
 
@@ -24,12 +25,12 @@ function fireworks(canvas,time) {
   const ctx=canvas.getContext('2d');
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,w,h);
-  const radius=Math.min(w*.23,h*.21);
+  const radius=Math.min(w*.20,h*.165);
   ctx.lineCap='round';
   for(let i=0;i<22;i++) {
     const k=time-i*.52;
     if(k<0||k>1.8) continue;
-    const x=w*(i%2?.8:.2)+Math.sin(i*13)*radius*.33,y=h*(.31+.09*Math.sin(i*2.1));
+    const x=w*(i%2 ? .86 : .14)+Math.sin(i*13)*radius*.22,y=h*(.22+.062*Math.sin(i*2.1));
     ctx.globalAlpha=Math.min(1,(1.8-k)*1.4);
     const r=radius*(1-Math.exp(-k*3)),fall=radius*k*k*.14;
     for(let j=0;j<112;j++) {
@@ -69,7 +70,13 @@ export function mount(api) {
   const q=sel=>modal.querySelector(sel);
   const canvas=q('canvas'),timer=q('strong'),draw=q('.ny-draw'),result=q('.ny-result');
   let removeDecor, priorSky, lastSecond, dismissed=false, start, lastPaint=-1, variation=0;
-  let reduced;
+  let reduced, pair, bowStart, lastWidth, lastHeight;
+  function preparePair(){
+    if(pair || !api.ran || !api.pyon) return;
+    const ran=api.ran.getObjectByProperty('isSkinnedMesh',true);
+    const pyon=api.pyon.getObjectByProperty('isSkinnedMesh',true);
+    if(ran && pyon) pair=greeting(api.scene,ran,pyon);
+  }
   let fortune=window.MoonPass?.read(fortuneKey);
   function gift() {
     const pick=Number.isInteger(fortune)&&fortunes[fortune];
@@ -78,7 +85,7 @@ export function mount(api) {
     result.hidden=!pick;
     if(pick) result.innerHTML=`<b>✿ ${t(pick[0],pick[1])} ✿</b>${t(pick[2],pick[3])}`;
     q('.ny-actions a span').textContent=t('初日の出の待ち受けを保存','Save sunrise wallpaper');
-    q('.ny-again').textContent=reduced?t('✧ 次の花火','✧ Next fireworks'):t('✧ 花火をもう一度','✧ Replay fireworks');
+    q('.ny-again').textContent=reduced?t('✧ 次の花火','✧ Next fireworks'):t('✧ お辞儀と花火をもう一度','✧ Replay greeting & fireworks');
     if(!q('.ny-actions img').hasAttribute('src')) q('.ny-actions img').src='assets/city/events/first-sun-small.webp';
   }
   function labels(seconds) {
@@ -93,7 +100,7 @@ export function mount(api) {
     timer.textContent=happy?'2027':clock(seconds);
     q('small').textContent=happy?t('今年もよろしくなのじゃ！','Let’s hop into the new year!'):t('1月1日 午前0時　日本時間','JAN 1 ・ 00:00 JST');
     q('.ny-info').hidden=happy;
-    q('.ny-info').innerHTML=t('ぴょんぴーと一緒に年越し！<br>元日は花火とおみくじ、限定待ち受けも。','Ring in the new year with Pyonpy!<br>Fireworks, a fortune and a wallpaper at midnight.');
+    q('.ny-info').innerHTML=t('ふたりと一緒に年越し！<br>午前0時に、袴姿で新年のごあいさつ。','Ring in the new year together!<br>At midnight, the two will bow in hakama.');
     q('.ny-gifts').hidden=!happy;
     const eve=q('.ny-eve');
     eve.hidden=happy||final||seconds>86400;
@@ -109,10 +116,12 @@ export function mount(api) {
     modal.showModal();
     api.applyOffset();
     if(Date.now()>=api.midnight) start=Date.now();
+    bowStart=undefined;
   }
   function leave() {
     if(priorSky===undefined) return;
     dismissed=lastSecond<=10;
+    pair?.hide();
     modal.close();
     document.body.classList.remove('ny-view');
     api.setSky(priorSky,false);priorSky=undefined;
@@ -129,7 +138,7 @@ export function mount(api) {
   q('.ny-close').onclick=leave;
   modal.oncancel=e=>{e.preventDefault();leave();};
   q('.ny-again').onclick=()=>{
-    start=Date.now();lastPaint=-1;
+    start=Date.now();bowStart=undefined;lastPaint=-1;
     variation=(variation+1)%6;
   };
   const language=()=>labels(lastSecond);
@@ -152,6 +161,7 @@ export function mount(api) {
   labels(lastSecond);
   return {
     get framing(){return modal.open;},
+    get greeting(){return pair?.visible;},
     pose(still) {
       const now=Date.now();
       update(now);
@@ -160,22 +170,29 @@ export function mount(api) {
         lastPaint=-1;
         if(!lastSecond) gift();
       }
+      if(lastSecond<=60 || modal.open) preparePair();
       if(!modal.open) return false;
+      if(!lastSecond && pair){
+        bowStart ??= now;
+        pair.play((now-bowStart)/1000,still);
+      } else pair?.hide();
       const {camera}=api;
-      camera.position.set(0,1.68,camera.aspect<.75?Math.max(4.3,2.16/camera.aspect):5.5);
+      const distance=camera.aspect<.75?Math.max(4.3,2.16/camera.aspect):5.5;
+      camera.position.set(0,1.68,pair?.visible ? Math.max(5.2,2.45/camera.aspect,distance) : distance);
       camera.lookAt(0,1.63,0);
       const age=(now-start)/1000;
       canvas.hidden=lastSecond>0||!Number.isFinite(age)||(!still&&age>=13);
       if(!canvas.hidden) {
         const paint=still?innerWidth*100000+innerHeight:Math.floor(age*30);
-        if(paint!==lastPaint) {
+        if(paint!==lastPaint || innerWidth!==lastWidth || innerHeight!==lastHeight) {
+          lastWidth=innerWidth;lastHeight=innerHeight;
           fireworks(canvas,still?1.22+variation*1.44:age+.22);lastPaint=paint;
         }
       }
       return true;
     },
     dispose() {
-      leave();removeDecor?.();
+      leave();pair?.dispose();removeDecor?.();
       document.removeEventListener('moonians:languagechange',language);
       modal.remove();button.remove();style.remove();
     }

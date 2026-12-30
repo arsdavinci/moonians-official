@@ -2368,6 +2368,10 @@ function start() {
       if (!obj?.visible) return;
       foreground.add(obj); obj.visible=false;
     };
+    if (newYear?.greeting) {
+      hide(pyon); hide(pyonShadow);
+      hide(cast.find(m => m.id === 'ranpyon')?.group);
+    }
     for (const m of cast) if (crosses(m.group.position)) { hide(m.group); hide(m.shadow); }
     for (const t of traffic) if (crosses(t.car.position)) { hide(t.car); hide(t.shadow); }
   }
@@ -2530,10 +2534,12 @@ function start() {
     newYearTimer = setTimeout(scheduleNewYear, closes - now);
     if (pending || newYear) return;
     pending = true;
-    import('./new-year.js?v=4').then(({mount}) => {
+    import('./new-year.js?v=5').then(({mount}) => {
       if (Date.now() < opens || Date.now() >= closes) return;
       newYear = mount({
         scene, camera, midnight, applyOffset, setSky, disarm,
+        get pyon() { return pyon; },
+        get ran() { return cast.find(m => m.id === 'ranpyon')?.group; },
         get sky() { return autoSky ? 'auto' : nightT ? 'night' : 'day'; },
         get exploring() { return mode === 'orbit' && !guide?.framing && !pointers.size; }
       });
