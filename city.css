@@ -296,3 +296,19 @@ body.is-meeting .city-menu a,body.is-asking .city-menu a,body.is-meeting .city-s
   body.no-3d .city-menu ol{max-height:calc(100dvh - 142px)}
   .city-menu a{min-height:42px}
 }
+
+/* A single tap from the sound gate, the fallback menu or the countdown. */
+.city-page a.year-gift{display:flex;align-items:center;gap:12px;padding:7px 14px 7px 8px;margin:14px auto 0;
+  text-decoration:none;text-shadow:none;text-align:left;color:#fff9e5;font:900 14px/1.45 var(--city-round);
+  background:linear-gradient(110deg,#362059,#552566 70%,#72315e);border:1px solid #ffdc8e;border-radius:18px;
+  box-shadow:0 4px 14px #3b16522b;max-width:350px}
+.year-gift img{width:44px;height:52px;object-fit:cover;object-position:50% 69%;border-radius:11px}
+.city-page .year-gift small{display:block;font:800 12px/1.5 var(--city-round);color:#ffe08e;letter-spacing:0;margin:0 0 2px}
+.year-gift::after{content:'↓';margin-left:auto;font:900 20px/1 sans-serif;color:#ffe08e}
+.city-page a.year-gift:hover{background:#562770;outline:2px solid #ffcf70}
+.city-error a.year-gift{margin:6px 0}
+@media(max-width:380px),(max-height:580px){
+  .city-page a.year-gift{gap:6px;font-size:12px;padding:6px 9px;margin-top:8px}
+  .year-gift img{width:34px;height:42px}
+  .city-page .year-gift small{font-size:10px}
+}

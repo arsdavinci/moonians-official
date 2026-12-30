@@ -1,3 +1,4 @@
+import {giftLink} from './year-gift.js?v=1';
 import {ornaments} from './new-year-props.js?v=1';
 
 const t=(ja,en)=>document.documentElement.lang==='ja'?ja:en;
@@ -55,6 +56,7 @@ export function mount(api) {
     <header><div>✦　MOONIANS CITY　✦</div><h2 id="ny-title"></h2>
       <strong role="timer"></strong><small></small></header>
     <footer><p class="ny-info"></p>
+      <div class="ny-eve"></div>
       <div class="ny-gifts" hidden>
         <div class="ny-result" aria-live="polite"></div>
         <div class="ny-actions">
@@ -75,9 +77,9 @@ export function mount(api) {
     draw.textContent=t('おみくじを引く','Draw a fortune');
     result.hidden=!pick;
     if(pick) result.innerHTML=`<b>✿ ${t(pick[0],pick[1])} ✿</b>${t(pick[2],pick[3])}`;
-    q('a span').textContent=t('初日の出の待ち受けを保存','Save sunrise wallpaper');
+    q('.ny-actions a span').textContent=t('初日の出の待ち受けを保存','Save sunrise wallpaper');
     q('.ny-again').textContent=reduced?t('✧ 次の花火','✧ Next fireworks'):t('✧ 花火をもう一度','✧ Replay fireworks');
-    if(!q('img').hasAttribute('src')) q('img').src='assets/city/events/first-sun-small.webp';
+    if(!q('.ny-actions img').hasAttribute('src')) q('.ny-actions img').src='assets/city/events/first-sun-small.webp';
   }
   function labels(seconds) {
     const happy=seconds<=0, final=seconds<=10&&!happy;
@@ -93,6 +95,9 @@ export function mount(api) {
     q('.ny-info').hidden=happy;
     q('.ny-info').innerHTML=t('ぴょんぴーと一緒に年越し！<br>元日は花火とおみくじ、限定待ち受けも。','Ring in the new year with Pyonpy!<br>Fireworks, a fortune and a wallpaper at midnight.');
     q('.ny-gifts').hidden=!happy;
+    const eve=q('.ny-eve');
+    eve.hidden=happy||final||seconds>86400;
+    if(!eve.hidden) eve.replaceChildren(giftLink(false));
     if(happy) gift();
   }
   function enter() {
