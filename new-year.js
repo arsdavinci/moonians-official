@@ -6,9 +6,9 @@ const t=(ja,en)=>document.documentElement.lang==='ja'?ja:en;
 const fortuneKey='new-year.2027.fortune';
 const fortunes=[
   ['満月大吉','Full Moon','きみの笑顔が、だれかの夜を照らすじょ！','Your smile will light up someone’s night!'],
-  ['月うさぎ吉','Moon Rabbit','小さな一歩が大ジャンプに変わる年じゃ！','One little step will turn into a giant leap!'],
-  ['流れ星吉','Shooting Star','願いをひとつ、声に出してみるのじゃ。','Say a wish out loud. Someone might hear it!'],
-  ['三日月吉','Crescent Moon','新しい道で、すてきな仲間と出会えるじょ！','A new path will lead you to a wonderful friend!'],
+  ['月うさぎ大吉','Moon Rabbit','小さな一歩が大ジャンプに変わる年じゃ！','One little step will turn into a giant leap!'],
+  ['流れ星大吉','Shooting Star','願いをひとつ、声に出してみるのじゃ。','Say a wish out loud. Someone might hear it!'],
+  ['三日月大吉','Crescent Moon','新しい道で、すてきな仲間と出会えるじょ！','A new path will lead you to a wonderful friend!'],
   ['おもち大吉','Lucky Mochi','得意なことがおもちみたいに伸びるじょ！','Your favorite skill will stretch like warm mochi!']
 ];
 function clock(s) {
@@ -89,7 +89,7 @@ export function mount(api) {
     draw.hidden=!!pick;
     draw.textContent=t('おみくじを引く','Draw a fortune');
     result.hidden=!pick;
-    if(pick) result.innerHTML=`<b>✿ ${t(pick[0],pick[1])} ✿</b>${t(pick[2],pick[3])}`;
+    if(pick) result.innerHTML=`<b>✿ ${t(pick[0],pick[1]+' · Great Luck')} ✿</b>${t(pick[2],pick[3])}`;
     q('.ny-actions a span').textContent=t('初日の出の待ち受けを保存','Save sunrise wallpaper');
     q('.ny-again').textContent=reduced?t('✧ 次の花火','✧ Next fireworks'):t('✧ お辞儀と花火をもう一度','✧ Replay greeting & fireworks');
     if(!q('.ny-actions img').hasAttribute('src')) q('.ny-actions img').src='assets/city/events/first-sun-small.webp';
