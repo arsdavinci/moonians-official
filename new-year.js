@@ -1,4 +1,4 @@
-import {greeting} from './new-year-bow.js?v=1';
+import {greeting} from './new-year-bow.js?v=2';
 import {giftLink} from './year-gift.js?v=1';
 import {ornaments} from './new-year-props.js?v=1';
 
@@ -71,11 +71,17 @@ export function mount(api) {
   const canvas=q('canvas'),timer=q('strong'),draw=q('.ny-draw'),result=q('.ny-result');
   let removeDecor, priorSky, lastSecond, dismissed=false, start, lastPaint=-1, variation=0;
   let reduced, pair, bowStart, lastWidth, lastHeight;
-  function preparePair(){
-    if(pair || !api.ran || !api.pyon) return;
-    const ran=api.ran.getObjectByProperty('isSkinnedMesh',true);
-    const pyon=api.pyon.getObjectByProperty('isSkinnedMesh',true);
-    if(ran && pyon) pair=greeting(api.scene,ran,pyon);
+  let loading=false, disposed=false, retryAfter=0;
+  function preparePair(now){
+    if(pair || loading || now<retryAfter) return;
+    loading=true;
+    greeting(api.scene).then(group=>{
+      if(disposed) group.dispose();
+      else pair=group;
+    }).catch(error=>{
+      console.warn('New Year greeting unavailable',error);
+      retryAfter=Date.now()+15000;
+    }).finally(()=>{loading=false;});
   }
   let fortune=window.MoonPass?.read(fortuneKey);
   function gift() {
@@ -170,7 +176,7 @@ export function mount(api) {
         lastPaint=-1;
         if(!lastSecond) gift();
       }
-      if(lastSecond<=60 || modal.open) preparePair();
+      if(lastSecond<=60 || modal.open) preparePair(now);
       if(!modal.open) return false;
       if(!lastSecond && pair){
         bowStart ??= now;
@@ -178,8 +184,13 @@ export function mount(api) {
       } else pair?.hide();
       const {camera}=api;
       const distance=camera.aspect<.75?Math.max(4.3,2.16/camera.aspect):5.5;
-      camera.position.set(0,1.68,pair?.visible ? Math.max(5.2,2.45/camera.aspect,distance) : distance);
-      camera.lookAt(0,1.63,0);
+      if(pair?.visible){
+        camera.position.set(0,2.52,Math.max(5.52,2.85/camera.aspect));
+        camera.lookAt(0,1.68,0);
+      } else {
+        camera.position.set(0,1.68,distance);
+        camera.lookAt(0,1.63,0);
+      }
       const age=(now-start)/1000;
       canvas.hidden=lastSecond>0||!Number.isFinite(age)||(!still&&age>=13);
       if(!canvas.hidden) {
@@ -192,7 +203,7 @@ export function mount(api) {
       return true;
     },
     dispose() {
-      leave();pair?.dispose();removeDecor?.();
+      disposed=true;leave();pair?.dispose();removeDecor?.();
       document.removeEventListener('moonians:languagechange',language);
       modal.remove();button.remove();style.remove();
     }

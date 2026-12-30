@@ -2534,12 +2534,10 @@ function start() {
     newYearTimer = setTimeout(scheduleNewYear, closes - now);
     if (pending || newYear) return;
     pending = true;
-    import('./new-year.js?v=5').then(({mount}) => {
+    import('./new-year.js?v=6').then(({mount}) => {
       if (Date.now() < opens || Date.now() >= closes) return;
       newYear = mount({
         scene, camera, midnight, applyOffset, setSky, disarm,
-        get pyon() { return pyon; },
-        get ran() { return cast.find(m => m.id === 'ranpyon')?.group; },
         get sky() { return autoSky ? 'auto' : nightT ? 'night' : 'day'; },
         get exploring() { return mode === 'orbit' && !guide?.framing && !pointers.size; }
       });
