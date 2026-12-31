@@ -2,6 +2,7 @@
 // to its landmark, plays a short scene there, then opens that page.
 // The city model is built in Blender (D:\Development\03_Game\PastelMoonCity\blender\build_city.py --low).
 import * as THREE from 'three';
+import {installSong, midnight, jan2} from './new-year-song.js?v=1';
 import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/three/meshopt_decoder.module.js';
 // The models are packed (same shapes, about a third of the size), so every loader needs the unpacker.
@@ -94,10 +95,10 @@ const sound = (() => {
     }
     if (ctx && ctx.state === 'suspended') ctx.resume();
   }
-  function set(next) {
-    on = next; wanted = next;
+  function set(next, remember = true) {
+    on = next; if (remember) wanted = next;
     if (on) { ensure(); playMusic(); } else { bgm.pause(); showTrack?.pause(); }
-    try { localStorage.setItem('moonians.sound', JSON.stringify(on)); } catch { /* optional */ }
+    if (remember) try { localStorage.setItem('moonians.sound', JSON.stringify(on)); } catch { /* optional */ }
     apply();
   }
   function setVolume(v) {
@@ -135,15 +136,17 @@ const sound = (() => {
   sliders.forEach(s => s && s.addEventListener('input', () => setVolume(s.value / 100)));
   document.addEventListener('moonians:languagechange', apply);
   // A returning visitor who chose sound gets it back on their first tap (browsers block it before that).
-  addEventListener('pointerdown', event => { if (wanted && !on && !body.classList.contains('no-3d') && !toggle.contains(event.target) && !body.classList.contains('is-loading')) set(true); }, {passive: true});
+  addEventListener('pointerdown', event => { if (wanted && !on && !body.classList.contains('no-3d') && !toggle.contains(event.target) && !event.target.closest('.ny-song') && !body.classList.contains('is-loading')) set(true); }, {passive: true});
   // No sound while the page is not in front: another tab, another app, or the phone's screen off. It comes back when you return.
   const quiet = () => { bgm.pause(); showTrack?.pause(); if (ctx && ctx.state === 'running') ctx.suspend(); };
   const back = () => { if (!on) return; if (ctx && ctx.state === 'suspended') ctx.resume(); playMusic(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) quiet(); else back(); });
   addEventListener('pagehide', quiet); addEventListener('pageshow', () => { if (!document.hidden) back(); });
   apply();
-  return {set, setVolume, concert, fx, stop() { on = false; quiet(); }, get on() { return on; }, get wanted() { return wanted; }};
+  return {set, setVolume, concert, fx, playMusic, stop() { on = false; quiet(); }, get on() { return on; }, get wanted() { return wanted; }};
 })();
+
+const song = installSong(sound);
 
 // Phone: the top-right controls open and close from one button, and close again when the city is touched.
 { const tools = $('#city-tools'), toggle = $('#tools-toggle');
@@ -2506,9 +2509,9 @@ function start() {
     }
   }
   function mountGuide() {
-    import('./moon-guide.js?v=4').then(({mount}) => {
+    import('./moon-guide.js?v=5').then(({mount}) => {
       if (!body.classList.contains('no-3d')) guide = mount({
-        canvas, camera, camLook, scene, renderer, sound, moonDisc, stageLight, stageFill,
+        canvas, camera, camLook, scene, renderer, sound, song, moonDisc, stageLight, stageFill,
         applyOffset, disarm, setSky, motionOff, get christmas() { return christmas; },
         get sky() { return autoSky ? 'auto' : nightT ? 'night' : 'day'; },
         get night() { return night; }, get mode() { return newYear?.framing ? 'countdown' : mode; },
@@ -2518,8 +2521,7 @@ function start() {
   }
   // All visitors celebrate the same midnight, independent of the browser's time zone.
   const opens = Date.parse('2026-12-30T00:00:00+09:00');
-  const midnight = Date.parse('2027-01-01T00:00:00+09:00');
-  const closes = Date.parse('2027-01-02T00:00:00+09:00');
+  const closes = jan2;
   let newYearTimer, pending = false;
   function scheduleNewYear() {
     clearTimeout(newYearTimer);
@@ -2534,10 +2536,10 @@ function start() {
     newYearTimer = setTimeout(scheduleNewYear, closes - now);
     if (pending || newYear) return;
     pending = true;
-    import('./new-year.js?v=7').then(({mount}) => {
+    import('./new-year.js?v=8').then(({mount}) => {
       if (Date.now() < opens || Date.now() >= closes) return;
       newYear = mount({
-        scene, camera, midnight, applyOffset, setSky, disarm,
+        scene, camera, midnight, song, applyOffset, setSky, disarm,
         get sky() { return autoSky ? 'auto' : nightT ? 'night' : 'day'; },
         get exploring() { return mode === 'orbit' && !guide?.framing && !pointers.size; }
       });

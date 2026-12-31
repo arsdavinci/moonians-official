@@ -312,3 +312,42 @@ body.is-meeting .city-menu a,body.is-asking .city-menu a,body.is-meeting .city-s
   .year-gift img{width:34px;height:42px}
   .city-page .year-gift small{font-size:10px}
 }
+
+/* New Year single. Keep the controls outside the view of the two mascots. */
+.city-page button.ny-song:not([hidden]){
+  display:flex;align-items:center;gap:9px;max-width:calc(100vw - 84px);padding:5px 13px 5px 6px;
+  color:#fff8ea;background:linear-gradient(116deg,#291846eb,#532460f7);cursor:pointer;
+  border:1px solid #ffdd92;border-radius:28px;box-shadow:0 3px 12px #26104645;
+  text-align:left;font:900 13px/1.35 var(--city-round);text-shadow:none}
+.ny-song i{display:grid;place-items:center;flex:none;width:32px;height:32px;background:linear-gradient(#fff2a2,#ffbf60);
+  border-radius:50%;color:#531b42;font:900 14px Arial,sans-serif}
+.ny-song[data-playing="1"] i{background:#ffcdda}
+.city-page .ny-song b,.city-page .ny-song small{display:block;font:inherit;letter-spacing:.01em;margin:0}
+.city-page .ny-song small{font-size:10px;color:#ffdc98}
+.ny-song:hover{filter:brightness(1.15)}
+.ny-song:focus-visible{outline:3px solid #7dfff5;outline-offset:2px}
+.city-gate .ny-song{margin:12px auto 0}
+.city-top .ny-song,.ny-stage .ny-song{position:absolute;left:var(--pad-x);z-index:1}
+.city-top .ny-song{top:calc(20px + min(13.1vw,65px) + env(safe-area-inset-top,0px))}
+.city-top:has(.ny-button) .ny-song{margin-top:47px}
+body:not(.is-exploring) .city-top .ny-song,body:is(.is-meeting,.is-travelling,.is-asking,.mp-framing) .city-top .ny-song{visibility:hidden}
+.ny-stage .ny-song{top:calc(10px + env(safe-area-inset-top,0px))}
+@media(min-width:760px){
+  .city-top .ny-song{left:max(28px,env(safe-area-inset-left,0px));top:calc(89px + env(safe-area-inset-top,0px))}
+  .city-top:has(.ny-button) .ny-song{margin:0 0 0 170px}
+  html:not([lang=ja]) .city-top:has(.ny-button) .ny-song{margin-left:192px}
+}
+@media(max-width:355px){
+  .city-page .ny-song small{font-size:9px;letter-spacing:-.035em}
+}
+@media(max-width:759px) and (orientation:portrait){
+  .city-page .ny-stage header{padding-top:calc(60px + env(safe-area-inset-top,0px))}
+  .city-page .ny-stage header div{display:none}
+  .city-top:has(.city-tools.is-open) .ny-song{visibility:hidden}
+}
+@media(max-height:580px) and (orientation:landscape){
+  .city-page .ny-stage .ny-song{top:calc(6px + env(safe-area-inset-top,0px));left:8px;padding:3px 9px 3px 4px;font-size:11px}
+  .city-page .ny-stage .ny-song small{display:none}
+  .city-top:has(.ny-button) .ny-song{margin:0 0 0 176px}
+  .city-page .city-top .ny-song{top:calc(58px + env(safe-area-inset-top,0px));padding:3px 10px 3px 4px}
+}

@@ -67,6 +67,7 @@ export function mount(api) {
       </div></footer>`;
   document.querySelector('.city-top').append(button);
   document.body.append(modal);
+  api.song.attach(modal);
   const q=sel=>modal.querySelector(sel);
   const canvas=q('canvas'),timer=q('strong'),draw=q('.ny-draw'),result=q('.ny-result');
   let removeDecor, priorSky, lastSecond, dismissed=false, start, lastPaint=-1, variation=0;
@@ -154,7 +155,7 @@ export function mount(api) {
     if(seconds<=86400&&!removeDecor) removeDecor=ornaments(api.scene);
     if(seconds>86400&&removeDecor) {removeDecor();removeDecor=null;}
     if(lastSecond!==Math.max(0,seconds)) {
-      if(seconds<=0) start=api.midnight;
+      if(seconds<=0) { api.song.refresh(); start=api.midnight; }
       const change=seconds<=0 || !lastSecond || (seconds<=10)!==(lastSecond<=10)
         || (seconds<=86400)!==(lastSecond<=86400);
       lastSecond=Math.max(0,seconds);

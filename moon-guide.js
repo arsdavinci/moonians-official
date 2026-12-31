@@ -99,7 +99,7 @@ export function mount(api) {
         <div><strong>${phaseName}</strong><small>${t('月齢 ','Moon age ')}${age.toFixed(1)}</small></div>
         <div class="mp-switch">${skyOptions.map(([k,v])=>button(k,v)).join('')}</div></div>
         ${button('live',`<i>${icon('note')}</i><span>${t('三日月ステージ','Crescent Stage')}
-        <small>${concert?t('ライブ中','Live now'):t('毎時00分','Every hour')+' · '+t('次回 ','Next ')+pad((now.getHours()+1)%24)+':00'}</small></span>
+        <small>${concert?t('ライブ中','Live now'):api.song.active?t('リクエスト再生','On request'):t('毎時00分','Every hour')+' · '+t('次回 ','Next ')+pad((now.getHours()+1)%24)+':00'}</small></span>
         <b>${concert?t('観る','Join'):t('今すぐ再生','Play now')}</b>`,'mp-row')}
         ${button('photo',`<i>${icon('camera')}</i><span>${t('記念撮影','City camera')}<small>${t('街で仲間をタップすると一緒に撮れるよ','Tap a friend in town for a portrait')}</small></span>${icon('arrow')}`,'mp-row')}
         <p>${t('空のどこかに、うさ耳の郵便屋さんがいるかも。','Watch the skies for our bunny postie.')}</p>`;
@@ -274,6 +274,7 @@ export function mount(api) {
     if (panel==='today') open(panel);
     labels();
   }
+  api.song.onStart = () => { if (concert) stopLive(); };
   function deliver() {
     nextMail=Date.now()+240000+Math.random()*240000;
     assets().then(m=>{
@@ -299,7 +300,7 @@ export function mount(api) {
     }
     if (modal.open && find('time').textContent!==clock(date)) find('time').textContent=clock(date);
     if (concert && (date-concert.start>=duration || date<concert.start)) stopLive();
-    if (!concert && since<duration && api.mode==='orbit' && !view) startLive(date-since,false);
+    if (!concert && !api.song.active && since<duration && api.mode==='orbit' && !view) startLive(date-since,false);
     if (view==='live') syncCountdown();
     if (!concert && !view && !modal.open && api.mode==='orbit' && date>=nextMail) deliver();
   }
