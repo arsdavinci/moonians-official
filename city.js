@@ -2,7 +2,7 @@
 // to its landmark, plays a short scene there, then opens that page.
 // The city model is built in Blender (D:\Development\03_Game\PastelMoonCity\blender\build_city.py --low).
 import * as THREE from 'three';
-import {installSong, midnight, jan2} from './new-year-song.js?v=1';
+import {installSong, midnight, jan2} from './new-year-song.js?v=2';
 import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/three/meshopt_decoder.module.js';
 // The models are packed (same shapes, about a third of the size), so every loader needs the unpacker.
@@ -60,7 +60,8 @@ function pumpModels() {
 
 /* ───────────── sound: one volume for the music and the synthesised effects ───────────── */
 const sound = (() => {
-  const bgm = $('#city-bgm'), toggle = $('#sound-toggle'), state = $('#sound-state');
+  let bgm = $('#city-bgm');
+  const toggle = $('#sound-toggle'), state = $('#sound-state');
   const sliders = [$('#sound-volume'), $('#gate-volume')], out = $('#gate-volume-out');
   let ctx = null, master = null, on = false, volume = .3, wanted = false;
   try {
@@ -71,7 +72,20 @@ const sound = (() => {
   const ceiling = new URL(location.href).searchParams.has('quiet-test') ? .05 : 1;
   let showTrack = null;
   function playMusic() {
-    if (on && !document.hidden) (showTrack || bgm).play().catch(() => {});
+    if (!on || document.hidden) return;
+    const media = showTrack || bgm;
+    media.muted = false;
+    media.play().catch(error => {
+      // Some phones require a tap to enable the new element at midnight.
+      if (error.name === 'NotAllowedError' && media === bgm && media.tagName === 'VIDEO' && on && !document.hidden) {
+        media.muted = true;
+        media.play().catch(() => {});
+      }
+    });
+  }
+  function useMedia(next) {
+    if (bgm !== next) { bgm.pause(); bgm = next; }
+    apply();
   }
   function concert(track) {
     showTrack?.pause();
@@ -143,7 +157,7 @@ const sound = (() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) quiet(); else back(); });
   addEventListener('pagehide', quiet); addEventListener('pageshow', () => { if (!document.hidden) back(); });
   apply();
-  return {set, setVolume, concert, fx, playMusic, stop() { on = false; quiet(); }, get on() { return on; }, get wanted() { return wanted; }};
+  return {set, setVolume, concert, fx, playMusic, useMedia, stop() { on = false; quiet(); }, get on() { return on; }, get wanted() { return wanted; }};
 })();
 
 const song = installSong(sound);
@@ -2164,7 +2178,8 @@ function start() {
     if (body.classList.contains('no-3d')) return;
     body.classList.remove('is-loading');
     const token = ++introToken;
-    if (motionOff()) { fliersFor(0); finishIntro(); return; }
+    const untilNewYear = midnight - Date.now();
+    if (motionOff() || (untilNewYear <= 20000 && untilNewYear > -15000)) { fliersFor(0); finishIntro(); return; }
     mode = 'intro'; fliersFor(WELCOME_AT);
     camPos.set(46, 105, 205); camLook.set(0, 12, 0);
     // Let the first GPU upload finish behind the arrival card before the
@@ -2318,7 +2333,13 @@ function start() {
         if (scenery.length && (mode !== 'intro' || arrivalTime >= scenery[0][0])) scenery.shift()[1]();
         if (modelQueue.length) pumpModels();
       }
+      if (newYear?.cinema.ready) {
+        newYear.pose(motionOff());
+        if (!newYear.cinema.ready) clearStageView();
+        if (newYear.cinema.render(renderer)) return;
+      }
       update(dt);
+      if (newYear?.cinema.render(renderer)) return;
       drawMirror();
       renderer.render(scene, camera);
       if (body.classList.contains('is-arriving')) {
@@ -2372,8 +2393,12 @@ function start() {
       foreground.add(obj); obj.visible=false;
     };
     if (newYear?.greeting) {
+      // A model arriving while the plaza is frozen starts at the origin.
+      // Exclude every passer-by on every capture, including after rotation.
       hide(pyon); hide(pyonShadow);
-      hide(cast.find(m => m.id === 'ranpyon')?.group);
+      for (const m of cast) { hide(m.group); hide(m.shadow); }
+      for (const t of traffic) { hide(t.car); hide(t.shadow); }
+      return;
     }
     for (const m of cast) if (crosses(m.group.position)) { hide(m.group); hide(m.shadow); }
     for (const t of traffic) if (crosses(t.car.position)) { hide(t.car); hide(t.shadow); }
@@ -2536,12 +2561,12 @@ function start() {
     newYearTimer = setTimeout(scheduleNewYear, closes - now);
     if (pending || newYear) return;
     pending = true;
-    import('./new-year.js?v=8').then(({mount}) => {
+    import('./new-year.js?v=9').then(({mount}) => {
       if (Date.now() < opens || Date.now() >= closes) return;
       newYear = mount({
-        scene, camera, midnight, song, applyOffset, setSky, disarm,
+        scene, camera, midnight, song, cast, applyOffset, setSky, disarm,
         get sky() { return autoSky ? 'auto' : nightT ? 'night' : 'day'; },
-        get exploring() { return mode === 'orbit' && !guide?.framing && !pointers.size; }
+        get exploring() { return mode === 'orbit' && !body.classList.contains('is-arriving') && !guide?.framing && !pointers.size; }
       });
       stageLight.position.set(1.7, 3.7, 5.8);
     }).catch(error => console.warn('New Year unavailable', error))

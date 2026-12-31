@@ -56,19 +56,21 @@ function mochi() {
     }
   });
 }
-export function ornaments(scene) {
+export function ornaments(scene, stage) {
   const pine=kadomatsu(), cake=mochi(), group=new T.Group();
+  cake.name='Kagami mochi';
+  cake.position.set(0,.715,1.03);
+  cake.scale.setScalar(.52);
+  stage.add(cake);
   group.name='Oshogatsu';
   for (const side of [-1,1]) {
-    const tree=pine.clone(), plate=cake.clone();
+    const tree=pine.clone();
     tree.position.set(side*1.62,.24,-2.6);
-    plate.scale.setScalar(.69);
-    plate.position.set(side*1.02,.712,-.36);
-    group.add(tree,plate);
+    group.add(tree);
   }
   scene.add(group);
   return () => {
-    group.removeFromParent();
+    group.removeFromParent(); cake.removeFromParent();
     for(const m of [pine,cake]) { m.geometry.dispose(); m.material.dispose(); }
   };
 }
